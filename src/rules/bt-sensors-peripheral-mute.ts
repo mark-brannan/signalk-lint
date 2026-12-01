@@ -141,13 +141,13 @@ export const btSensorsPeripheralMute: Rule = {
       if (evidence.length === 0) return
 
       findings.push({
-        title: `Bluetooth sensor "${name}" is connected but publishes nothing`,
+        title: `Bluetooth sensor "${name}" is set up to publish nothing`,
         detail:
           `bt-sensors-plugin-sk has "${name}" (${sensorClass}) switched on, ` +
-          `but ${causes.join('; and ')}. The plugin shows the sensor as ` +
-          'active and logs no error, so the only sign is that its data never ' +
-          'appears in Signal K -- on a battery monitor, an empty ' +
-          'electrical.batteries with nothing to say why.',
+          `but ${causes.join('; and ')}. Even when the plugin connects to it, ` +
+          'no value reaches Signal K and nothing reports an error -- on a ' +
+          'battery monitor, an empty electrical.batteries with nothing to ' +
+          'say why.',
         evidence,
         remediation: {
           kind: 'manual',
