@@ -12,3 +12,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261201t091231z
 - No hardware-less tier declaration exists; a box with no CAN turns host/device-referenced-not-present off Undo: add a tier field to LintConfig ([#45](https://github.com/mark-brannan/signalk-lint/pull/45))
+
+### 20261201t091235z
+- An absent interface on canbus-canboatjs is read as can0, matching canboatjs lib/canbus.ts Undo: treat absent interface as any ([#45](https://github.com/mark-brannan/signalk-lint/pull/45))
