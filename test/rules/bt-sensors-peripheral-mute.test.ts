@@ -80,6 +80,24 @@ describe('plugin/bt-sensors-peripheral-mute', () => {
     ])
   })
 
+  it('fires on a poll-only class with useGATT false', () => {
+    // JBDBMS and HumsienkBMS override usingGATT() to return true, so the
+    // flag does not take them off the empty notification path.
+    const snapshot = fixture('bt-sensors-peripheral-mute')
+    peripheralsOf(snapshot)[0].gattParams = { useGATT: false }
+    expect(rule.evaluate(snapshot)[0]?.evidence[0]?.path).toBe(
+      `${BASE}.0.gattParams.pollFreq`
+    )
+  })
+
+  it('points at gattParams itself when the peripheral has none', () => {
+    const snapshot = fixture('bt-sensors-peripheral-mute')
+    delete peripheralsOf(snapshot)[0].gattParams
+    expect(rule.evaluate(snapshot)[0]?.evidence).toEqual([
+      { path: `${BASE}.0.gattParams`, value: null, file: FILE }
+    ])
+  })
+
   it('reads pollFreq from params when gattParams does not carry it', () => {
     // The plugin assigns params then gattParams onto the sensor, so either
     // can set it.

@@ -16,12 +16,14 @@
  *    `initGATTInterval` when `this.pollFreq` is truthy and
  *    `initGATTNotifications` otherwise. For the classes in POLL_ONLY_CLASSES the
  *    latter is an empty method: the GATT connection opens and nothing ever asks
- *    the device for data. `pollFreq` reaches the sensor by
- *    `Object.assign(this, params)` then `Object.assign(this, gattParams)` in
- *    the BTSensor constructor, so either object can carry it, gattParams last.
- *    Classes that declare `pollFreq` as a class field (JikongBMS, SensorPush,
- *    the Renogy family) are not listed: that field initialises after the
- *    constructor's assign and always wins, so they poll whatever the config says.
+ *    the device for data. Both listed classes override `usingGATT()` to return
+ *    true, so `useGATT: false` does not route them around this. `pollFreq`
+ *    reaches the sensor by `Object.assign(this, params)` then
+ *    `Object.assign(this, gattParams)` in the BTSensor constructor, so either
+ *    object can carry it, gattParams last. Classes that declare `pollFreq` as a
+ *    class field (JikongBMS, SensorPush, the Renogy family) are not listed: that
+ *    field initialises after the constructor's assign and always wins, so they
+ *    poll at their own default whatever the config says.
  *
  * The list is an allowlist of verified poll-only classes, not a denylist of
  * notification ones, so a class this rule has not read is never accused.
@@ -64,8 +66,11 @@ function pollFreqOf(peripheral: Record<string, unknown>): Evidence {
   if (isObject(params) && 'pollFreq' in params) {
     return { path: 'params.pollFreq', value: params.pollFreq ?? null }
   }
-  // Absent: point at where the plugin's config form puts it.
-  return { path: 'gattParams.pollFreq', value: null }
+  // Absent: point at where the plugin's config form puts it, or at the
+  // deepest part of that which exists, so the evidence path resolves.
+  return isObject(gatt)
+    ? { path: 'gattParams.pollFreq', value: null }
+    : { path: 'gattParams', value: null }
 }
 
 export const btSensorsPeripheralMute: Rule = {
