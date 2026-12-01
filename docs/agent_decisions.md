@@ -9,3 +9,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261201t082921z
 - bt-sensors-peripheral-mute: poll-only classes are an allowlist (JBDBMS, HumsienkBMS); pollFreq read gattParams then params; RSSI-only paths count as filled Undo: add the notification classes as an explicit denylist instead ([#44](https://github.com/mark-brannan/signalk-lint/pull/44))
+
+### 20261201t091231z
+- No hardware-less tier declaration exists; a box with no CAN turns host/device-referenced-not-present off Undo: add a tier field to LintConfig ([#45](https://github.com/mark-brannan/signalk-lint/pull/45))
