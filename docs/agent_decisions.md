@@ -6,3 +6,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261104t112234z
 - Conflict with main, which already passes the agent App secrets: kept main's lines plus this PR's two-line comment Undo: drop the comment in a follow-up commit ([#36](https://github.com/mark-brannan/signalk-lint/pull/36))
+
+### 20261201t082921z
+- bt-sensors-peripheral-mute: poll-only classes are an allowlist (JBDBMS, HumsienkBMS); pollFreq read gattParams then params; RSSI-only paths count as filled Undo: add the notification classes as an explicit denylist instead ([#44](https://github.com/mark-brannan/signalk-lint/pull/44))
