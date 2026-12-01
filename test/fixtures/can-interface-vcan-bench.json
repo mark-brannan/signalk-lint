@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 3,
+  "capturedAt": "2026-12-01T10:00:00.000Z",
+  "source": {
+    "kind": "fixture"
+  },
+  "server": {
+    "version": "2.30.0",
+    "settings": {
+      "port": 3000,
+      "ssl": false,
+      "mdns": true,
+      "pipedProviders": [
+        {
+          "id": "n2k-can0",
+          "enabled": true,
+          "pipeElements": [
+            {
+              "type": "providers/simple",
+              "options": {
+                "logging": false,
+                "type": "NMEA2000",
+                "subOptions": {
+                  "type": "canbus-canboatjs",
+                  "interface": "can0"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "n2k-can1-spare",
+          "enabled": false,
+          "pipeElements": [
+            {
+              "type": "providers/simple",
+              "options": {
+                "type": "NMEA2000",
+                "subOptions": {
+                  "type": "canbus-canboatjs",
+                  "interface": "can1"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "ydwg",
+          "enabled": true,
+          "pipeElements": [
+            {
+              "type": "providers/simple",
+              "options": {
+                "type": "NMEA2000",
+                "subOptions": {
+                  "type": "ydwg02-canboatjs",
+                  "host": "192.168.4.1",
+                  "port": "1457"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "security": {
+      "configured": true,
+      "allowReadonly": false,
+      "userCount": 1,
+      "deviceCount": 0,
+      "allowNewUserRegistration": false,
+      "allowDeviceAccessRequests": true
+    },
+    "sourcePriorities": {},
+    "system": {
+      "nodeVersion": "v22.11.0",
+      "platform": "linux",
+      "arch": "x86_64",
+      "totalMemMB": 7900,
+      "disk": {
+        "totalMB": 59820,
+        "usedMB": 11203,
+        "usedPercent": 18.7
+      },
+      "hasRTC": true
+    },
+    "pluginConfig": {}
+  },
+  "host": {
+    "network": [
+      { "name": "can0", "type": 280, "up": true, "operstate": "unknown" },
+      { "name": "eth0", "type": 1, "up": true, "operstate": "up" },
+      { "name": "lo", "type": 772, "up": true, "operstate": "unknown" }
+    ],
+    "gpsd": null,
+    "systemdDropins": null,
+    "cron": null,
+    "autostart": null,
+    "drm": null,
+    "time": null,
+    "watchdog": null,
+    "journald": null
+  }
+}
