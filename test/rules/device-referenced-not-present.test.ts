@@ -71,6 +71,23 @@ describe('host/device-referenced-not-present', () => {
     expect(rule.evaluate(present)).toEqual([])
   })
 
+  it('reads an empty interface on canbus-canboatjs as can0 too', () => {
+    const snapshot = fixture('can-interface-absent')
+    providersOf(snapshot)[0]!.pipeElements[0]!.options.subOptions.interface = ''
+    expect(rule.evaluate(snapshot)[0]?.evidence[0]?.value).toEqual({
+      id: 'n2k-can0',
+      interface: 'can0'
+    })
+  })
+
+  it('says nothing about a candump transport that names no interface', () => {
+    const snapshot = fixture('can-interface-absent')
+    providersOf(snapshot)[0]!.pipeElements[0]!.options.subOptions = {
+      type: 'canbus'
+    }
+    expect(rule.evaluate(snapshot)).toEqual([])
+  })
+
   it('checks the candump transport by its interface', () => {
     const snapshot = fixture('host-healthy')
     providersOf(snapshot)[0]!.pipeElements[0]!.options.subOptions = {

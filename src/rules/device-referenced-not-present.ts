@@ -25,10 +25,6 @@
  * from "misconfigured" needs the boot overlay and module list too, so the
  * finding names both rather than guessing.
  *
- * Signal K inside a container without host networking sees its own network
- * namespace, not the boat's interfaces. The rule cannot tell, so the finding
- * says so.
- *
  * Transport names and the can0 default verified in signalk-server
  * packages/streams/src/simple.ts and canboatjs lib/canbus.ts.
  */
@@ -36,6 +32,7 @@ import { Rule, RuleFinding, Snapshot } from '../types.js'
 import { networkInterfacesOf } from './host-facts.js'
 import {
   PipedProvider,
+  describeProvider,
   isEnabled,
   pipedProvidersOf
 } from './piped-providers.js'
@@ -82,8 +79,7 @@ export const deviceReferencedNotPresent: Rule = {
     const present = interfaces.map((iface) => iface.name)
     const findings: RuleFinding[] = []
     for (const provider of providers) {
-      const id =
-        typeof provider.id === 'string' ? provider.id : '(unnamed connection)'
+      const { id } = describeProvider(provider)
       for (const name of new Set(canInterfacesOf(provider))) {
         if (present.includes(name)) continue
         findings.push({
@@ -97,9 +93,7 @@ export const deviceReferencedNotPresent: Rule = {
             'it is fitted and the system is not bringing it up (overlay not ' +
             'enabled in config.txt, module not loaded, interface renamed). ' +
             'If this machine deliberately has no CAN bus, disable the ' +
-            'connection or turn this rule off. If Signal K runs in a ' +
-            'container without host networking, the interface may exist on ' +
-            'the host and simply be invisible from inside.',
+            'connection or turn this rule off.',
           evidence: [
             {
               path: 'server.settings.pipedProviders',
