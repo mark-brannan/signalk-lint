@@ -21,6 +21,7 @@ import { unstableSerialDevicePath } from './unstable-serial-device-path.js'
 import { noRealtimeClock } from './no-realtime-clock.js'
 import { venusRawDeviceInstance } from './venus-raw-device-instance.js'
 import { btSensorsScanStarvation } from './bt-sensors-scan-starvation.js'
+import { btSensorsPeripheralMute } from './bt-sensors-peripheral-mute.js'
 import { alarmPathDead } from './alarm-path-dead.js'
 import { noDataConnections } from './no-data-connections.js'
 import { fallbackIsPrimary } from './fallback-is-primary.js'
@@ -41,6 +42,7 @@ export const rules: readonly Rule[] = [
   noRealtimeClock,
   venusRawDeviceInstance,
   btSensorsScanStarvation,
+  btSensorsPeripheralMute,
   alarmPathDead,
   noDataConnections,
   fallbackIsPrimary,
@@ -62,6 +64,7 @@ export {
   noRealtimeClock,
   venusRawDeviceInstance,
   btSensorsScanStarvation,
+  btSensorsPeripheralMute,
   alarmPathDead,
   noDataConnections,
   fallbackIsPrimary,
