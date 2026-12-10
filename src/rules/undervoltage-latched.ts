@@ -88,8 +88,9 @@ export const undervoltageLatched: Rule = {
             'Feed the Pi from a supply rated for the model and everything ' +
             'plugged into its USB ports, over a short, heavy cable. On a ' +
             'boat, use a dedicated 12 V to 5 V converter rather than a ' +
-            'socket adapter or the NMEA 2000 bus. vcgencmd get_throttled ' +
-            'should then read 0x0, after a reboot and under load.'
+            'socket adapter or the NMEA 2000 bus. After a reboot and a ' +
+            'spell under load, journalctl -k should show no ' +
+            '"Undervoltage detected!" line.'
         },
         references: REFERENCES
       }
