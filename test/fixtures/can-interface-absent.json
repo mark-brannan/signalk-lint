@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 3,
+  "capturedAt": "2026-12-01T10:00:00.000Z",
+  "source": {
+    "kind": "fixture"
+  },
+  "server": {
+    "version": "2.30.0",
+    "settings": {
+      "port": 3000,
+      "ssl": false,
+      "mdns": true,
+      "pipedProviders": [
+        {
+          "id": "n2k-can0",
+          "enabled": true,
+          "pipeElements": [
+            {
+              "type": "providers/simple",
+              "options": {
+                "logging": false,
+                "type": "NMEA2000",
+                "subOptions": {
+                  "type": "canbus-canboatjs",
+                  "interface": "can0"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "gps",
+          "enabled": true,
+          "pipeElements": [
+            {
+              "type": "providers/simple",
+              "options": {
+                "type": "NMEA0183",
+                "subOptions": {
+                  "type": "serial",
+                  "device": "/dev/serial/by-id/usb-u-blox_GNSS-if00",
+                  "baudrate": 9600
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "security": {
+      "configured": true,
+      "allowReadonly": false,
+      "userCount": 1,
+      "deviceCount": 0,
+      "allowNewUserRegistration": false,
+      "allowDeviceAccessRequests": true
+    },
+    "sourcePriorities": {},
+    "system": {
+      "nodeVersion": "v22.11.0",
+      "platform": "linux",
+      "arch": "arm64",
+      "totalMemMB": 3958,
+      "disk": {
+        "totalMB": 29820,
+        "usedMB": 11203,
+        "usedPercent": 37.6
+      },
+      "hasRTC": false
+    },
+    "pluginConfig": {}
+  },
+  "host": {
+    "network": [
+      { "name": "eth0", "type": 1, "up": true, "operstate": "up" },
+      { "name": "lo", "type": 772, "up": true, "operstate": "unknown" },
+      { "name": "wlan0", "type": 1, "up": true, "operstate": "up" }
+    ],
+    "gpsd": null,
+    "systemdDropins": null,
+    "cron": null,
+    "autostart": null,
+    "drm": null,
+    "time": null,
+    "watchdog": null,
+    "journald": null
+  }
+}
