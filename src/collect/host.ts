@@ -421,23 +421,47 @@ async function watchdog(
   }
 }
 
+// Highest priority first, per journald.conf(5).
+const JOURNALD_CONFIG_DIRS = [
+  'etc/systemd',
+  'run/systemd',
+  'usr/local/lib/systemd',
+  'usr/lib/systemd'
+]
+
 /**
- * journald's explicit size configuration: the main file plus conf.d, later
- * files overriding earlier, matching systemd's own precedence. Only explicit
- * assignments are captured -- an unset SystemMaxUse is the fact the rule
- * cares about, so the collector must not fill in the compiled-in default.
+ * journald's explicit configuration, read the way journald.conf(5) says:
+ * the first main file found, then every conf.d drop-in sorted by filename
+ * across all four directories, a name in a higher-priority directory
+ * masking the same name below it. Vendor drop-ins under /usr/lib count --
+ * Raspberry Pi OS sets Storage=volatile there. Only explicit assignments are
+ * captured; the collector must not fill in a compiled-in default.
  */
 async function journald(root: string): Promise<JournaldFacts | null> {
   try {
-    const candidates = [join(root, 'etc/systemd/journald.conf')]
-    try {
-      const dir = join(root, 'etc/systemd/journald.conf.d')
-      for (const name of (await readdir(dir)).sort()) {
-        if (name.endsWith('.conf')) candidates.push(join(dir, name))
+    const candidates: string[] = []
+    for (const dir of JOURNALD_CONFIG_DIRS) {
+      const main = join(root, dir, 'journald.conf')
+      if (await exists(main)) {
+        candidates.push(main)
+        break
       }
-    } catch {
-      // No conf.d is the normal case.
     }
+    const dropins: { name: string; path: string }[] = []
+    for (const dir of JOURNALD_CONFIG_DIRS) {
+      try {
+        const confd = join(root, dir, 'journald.conf.d')
+        for (const name of await readdir(confd)) {
+          if (!name.endsWith('.conf')) continue
+          if (dropins.some((dropin) => dropin.name === name)) continue
+          dropins.push({ name, path: join(confd, name) })
+        }
+      } catch {
+        // No conf.d is the normal case.
+      }
+    }
+    dropins.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    candidates.push(...dropins.map((dropin) => dropin.path))
 
     let storage: string | null = null
     let systemMaxUse: string | null = null
