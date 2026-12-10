@@ -36,3 +36,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t070030z
 - host/undervoltage-latched reads the Pi under-voltage bit from hwmon rpi_volt in0_lcrit_alarm, not the deprecated get_throttled, whose first read logs a kernel WARN with a stack trace. Undo: read get_throttled instead ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
+
+### 20261210t070034z
+- host/undervoltage-latched fires at warn like its host siblings; the could-not-read case is info. Undo: change the two severities ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
