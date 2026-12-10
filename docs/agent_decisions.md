@@ -24,3 +24,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t063852z
 - provenance opinion, not the card default documented: journald.conf(5) documents Storage= semantics, not that a boat should persist its journal Undo: one word in the rule ([#48](https://github.com/mark-brannan/signalk-lint/pull/48))
+
+### 20261210t063857z
+- no bootsOnDisk field: storage plus persistentJournalDir show whether the journal reaches disk, erring silent Undo: add the field with a schema bump ([#48](https://github.com/mark-brannan/signalk-lint/pull/48))
