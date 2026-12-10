@@ -42,3 +42,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t070038z
 - host/undervoltage-latched is silent off a Pi rather than unevaluated, so non-Pi hosts get no did-not-run note every run. Undo: declare rpiHealth in hostFacts ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
+
+### 20261210t070041z
+- host/undervoltage-latched keeps its planned id although sysfs gives a two-second latch, not since-boot history. Undo: rename the id before release ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
