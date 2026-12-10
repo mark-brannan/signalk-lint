@@ -34,6 +34,8 @@ import { cronRebootUnguarded } from './cron-reboot-unguarded.js'
 import { kioskBrowserNoDisplay } from './kiosk-browser-no-display.js'
 import { watchdogTimeoutMismatch } from './watchdog-timeout-mismatch.js'
 import { journaldNoMaxUse } from './journald-no-max-use.js'
+import { canInterfaceMissing } from './can-interface-missing.js'
+import { journalVolatileNoPersistence } from './journal-volatile-no-persistence.js'
 import { danglingProviderReference } from './dangling-provider-reference.js'
 
 export const rules: readonly Rule[] = [
@@ -56,6 +58,8 @@ export const rules: readonly Rule[] = [
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
+  canInterfaceMissing,
+  journalVolatileNoPersistence,
   danglingProviderReference
 ]
 
@@ -79,5 +83,7 @@ export {
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
+  canInterfaceMissing,
+  journalVolatileNoPersistence,
   danglingProviderReference
 }
