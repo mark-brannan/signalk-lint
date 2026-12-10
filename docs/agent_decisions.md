@@ -30,3 +30,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t063900z
 - no-journald-config case reports at info, not warn Undo: one word ([#48](https://github.com/mark-brannan/signalk-lint/pull/48))
+
+### 20261210t064831z
+- no journald config anywhere is silent rather than a cannot-see info finding: a host without systemd captures the same Undo: revert e158faa ([#48](https://github.com/mark-brannan/signalk-lint/pull/48#discussion_r4868541683)) ([#48](https://github.com/mark-brannan/signalk-lint/pull/48))
