@@ -39,3 +39,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t070034z
 - host/undervoltage-latched fires at warn like its host siblings; the could-not-read case is info. Undo: change the two severities ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
+
+### 20261210t070038z
+- host/undervoltage-latched is silent off a Pi rather than unevaluated, so non-Pi hosts get no did-not-run note every run. Undo: declare rpiHealth in hostFacts ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
