@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 3,
+  "capturedAt": "2026-12-10T10:00:00.000Z",
+  "source": {
+    "kind": "fixture"
+  },
+  "server": {
+    "version": "2.30.0",
+    "settings": {
+      "port": 3000,
+      "ssl": false,
+      "mdns": true,
+      "pipedProviders": []
+    },
+    "security": {
+      "configured": true,
+      "allowReadonly": false,
+      "userCount": 1,
+      "deviceCount": 0,
+      "allowNewUserRegistration": false,
+      "allowDeviceAccessRequests": true
+    },
+    "sourcePriorities": {},
+    "system": {
+      "nodeVersion": "v22.11.0",
+      "platform": "linux",
+      "arch": "arm64",
+      "totalMemMB": 3958,
+      "disk": {
+        "totalMB": 29820,
+        "usedMB": 11203,
+        "usedPercent": 37.6
+      },
+      "hasRTC": false
+    },
+    "pluginConfig": {}
+  },
+  "host": {
+    "network": null,
+    "gpsd": null,
+    "systemdDropins": null,
+    "cron": null,
+    "autostart": null,
+    "drm": null,
+    "time": null,
+    "watchdog": null,
+    "journald": {
+      "storage": null,
+      "systemMaxUse": null,
+      "persistentJournalDir": false,
+      "files": []
+    }
+  }
+}

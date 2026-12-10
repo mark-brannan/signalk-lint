@@ -264,6 +264,57 @@ describe('collectHostFacts()', () => {
     expect(facts!.journald!.systemMaxUse).toBeNull()
     expect(facts!.journald!.persistentJournalDir).toBe(false)
   })
+
+  it('sees a vendor journald drop-in under /usr/lib', async () => {
+    const root = await fakeRoot({
+      'etc/systemd/journald.conf': '[Journal]\n#Storage=auto\n',
+      'usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf':
+        '[Journal]\nStorage=volatile\n',
+      'var/log/journal/.keep': ''
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.journald!.storage).toBe('volatile')
+    expect(facts!.journald!.files).toEqual([
+      '/etc/systemd/journald.conf',
+      '/usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf'
+    ])
+  })
+
+  it('orders drop-ins by name across directories, /etc masking /usr/lib', async () => {
+    const root = await fakeRoot({
+      'usr/lib/systemd/journald.conf': '[Journal]\n',
+      'usr/lib/systemd/journald.conf.d/40-volatile.conf':
+        '[Journal]\nStorage=volatile\n',
+      'usr/lib/systemd/journald.conf.d/70-size.conf':
+        '[Journal]\nSystemMaxUse=4G\n',
+      'etc/systemd/journald.conf.d/60-persistent.conf':
+        '[Journal]\nStorage=persistent\n',
+      'etc/systemd/journald.conf.d/70-size.conf':
+        '[Journal]\nSystemMaxUse=200M\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.journald).toEqual({
+      storage: 'persistent',
+      systemMaxUse: '200M',
+      persistentJournalDir: false,
+      files: [
+        '/usr/lib/systemd/journald.conf',
+        '/usr/lib/systemd/journald.conf.d/40-volatile.conf',
+        '/etc/systemd/journald.conf.d/60-persistent.conf',
+        '/etc/systemd/journald.conf.d/70-size.conf'
+      ]
+    })
+  })
+
+  it('reads only the highest-priority main journald.conf', async () => {
+    const root = await fakeRoot({
+      'etc/systemd/journald.conf': '[Journal]\nStorage=persistent\n',
+      'usr/lib/systemd/journald.conf': '[Journal]\nStorage=volatile\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.journald!.storage).toBe('persistent')
+    expect(facts!.journald!.files).toEqual(['/etc/systemd/journald.conf'])
+  })
 })
 
 describe('parseTimespanSec()', () => {

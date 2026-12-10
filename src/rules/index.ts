@@ -35,6 +35,7 @@ import { kioskBrowserNoDisplay } from './kiosk-browser-no-display.js'
 import { watchdogTimeoutMismatch } from './watchdog-timeout-mismatch.js'
 import { journaldNoMaxUse } from './journald-no-max-use.js'
 import { canInterfaceMissing } from './can-interface-missing.js'
+import { journalVolatileNoPersistence } from './journal-volatile-no-persistence.js'
 
 export const rules: readonly Rule[] = [
   serverVersionAdvisories,
@@ -56,7 +57,8 @@ export const rules: readonly Rule[] = [
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
-  canInterfaceMissing
+  canInterfaceMissing,
+  journalVolatileNoPersistence
 ]
 
 export {
@@ -79,5 +81,6 @@ export {
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
-  canInterfaceMissing
+  canInterfaceMissing,
+  journalVolatileNoPersistence
 }
