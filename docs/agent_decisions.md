@@ -33,3 +33,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t064831z
 - no journald config anywhere is silent rather than a cannot-see info finding: a host without systemd captures the same Undo: revert e158faa ([#48](https://github.com/mark-brannan/signalk-lint/pull/48#discussion_r4868541683)) ([#48](https://github.com/mark-brannan/signalk-lint/pull/48))
+
+### 20261210t070030z
+- host/undervoltage-latched reads the Pi under-voltage bit from hwmon rpi_volt in0_lcrit_alarm, not the deprecated get_throttled, whose first read logs a kernel WARN with a stack trace. Undo: read get_throttled instead ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
