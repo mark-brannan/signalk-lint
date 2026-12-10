@@ -15,3 +15,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261201t091235z
 - An absent interface on canbus-canboatjs is read as can0, matching canboatjs lib/canbus.ts Undo: treat absent interface as any ([#45](https://github.com/mark-brannan/signalk-lint/pull/45))
+
+### 20261210t060935z
+- rule id config/dangling-provider-reference as the card names it, though it also reads pluginConfig Undo: rename rule id ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
