@@ -34,6 +34,7 @@ import { cronRebootUnguarded } from './cron-reboot-unguarded.js'
 import { kioskBrowserNoDisplay } from './kiosk-browser-no-display.js'
 import { watchdogTimeoutMismatch } from './watchdog-timeout-mismatch.js'
 import { journaldNoMaxUse } from './journald-no-max-use.js'
+import { danglingProviderReference } from './dangling-provider-reference.js'
 
 export const rules: readonly Rule[] = [
   serverVersionAdvisories,
@@ -54,7 +55,8 @@ export const rules: readonly Rule[] = [
   cronRebootUnguarded,
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
-  journaldNoMaxUse
+  journaldNoMaxUse,
+  danglingProviderReference
 ]
 
 export {
@@ -76,5 +78,6 @@ export {
   cronRebootUnguarded,
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
-  journaldNoMaxUse
+  journaldNoMaxUse,
+  danglingProviderReference
 }
