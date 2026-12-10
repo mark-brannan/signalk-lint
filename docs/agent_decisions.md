@@ -18,3 +18,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t060935z
 - rule id config/dangling-provider-reference as the card names it, though it also reads pluginConfig Undo: rename rule id ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
+
+### 20261210t060938z
+- disabled-connection watch and cannot-evaluate findings are info; missing connection is warn; README unchanged (no rule table); server-source exclusion list from signalk-server 2.38.0 handleMessage ids Undo: change severity literal ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
