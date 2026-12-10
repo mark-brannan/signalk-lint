@@ -30,7 +30,7 @@ function watchPath(id: string): string {
 
 const rule = danglingProviderReference
 
-describe('config/dangling-provider-reference', () => {
+describe('plugin/dangling-provider-reference', () => {
   it('flags an enabled watch on a connection that does not exist', () => {
     const findings = rule.evaluate(fixture('healthcheck-provider-dangling'))
     const missing = findings.filter((f) => f.severity === undefined)
@@ -84,6 +84,40 @@ describe('config/dangling-provider-reference', () => {
     const snapshot = fixture('healthcheck-provider-present')
     const ids = Object.keys(healthcheckOf(snapshot).configuration.providers)
     expect(ids).toContain('venus')
+    expect(rule.evaluate(snapshot)).toEqual([])
+  })
+
+  it('flags a watch keyed by a disabled plugin, at info', () => {
+    const snapshot = fixture('healthcheck-provider-present')
+    const plugins = snapshot.server.pluginConfig as Record<
+      string,
+      { enabled: unknown }
+    >
+    plugins['venus']!.enabled = false
+    const findings = rule.evaluate(snapshot)
+    expect(findings).toHaveLength(1)
+    expect(findings[0]?.severity).toBe('info')
+    expect(findings[0]?.evidence).toEqual([
+      {
+        path: watchPath('venus'),
+        value: true,
+        file: 'plugin-config-data/signalk-healthcheck.json'
+      },
+      {
+        path: 'server.pluginConfig.venus.enabled',
+        value: false,
+        file: 'plugin-config-data/venus.json'
+      }
+    ])
+  })
+
+  it('does not fire on a plugin-id watch whose plugin has no enabled key', () => {
+    const snapshot = fixture('healthcheck-provider-present')
+    const plugins = snapshot.server.pluginConfig as Record<
+      string,
+      { enabled?: unknown }
+    >
+    delete plugins['venus']!.enabled
     expect(rule.evaluate(snapshot)).toEqual([])
   })
 

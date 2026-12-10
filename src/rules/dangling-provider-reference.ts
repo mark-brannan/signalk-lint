@@ -1,5 +1,5 @@
 /**
- * Rule: config/dangling-provider-reference
+ * Rule: plugin/dangling-provider-reference
  *
  * A watch on a data connection that does not exist never fires. Plugins name
  * a `pipedProviders` connection by its id string, and nothing on the server
@@ -31,6 +31,12 @@
  * silent on them -- the failure direction here has to be silence. A
  * websocket client's own identifier can be anything; the `ws.` prefix the
  * server gives it is what this rule keys on.
+ *
+ * A watch keyed by a plugin whose saved config says `enabled: false` is the
+ * same softer finding as a switched-off connection: a plugin that is not
+ * started hands the server no deltas, so the id has no statistics. Only an
+ * explicit `false` counts; a plugin file without the key may be on by
+ * default, so that case stays silent.
  *
  * A watch on a connection that exists but is `enabled: false` is a separate,
  * softer finding: the server never starts that connection, so it has no
@@ -94,7 +100,7 @@ function watchEvidence(id: string): Evidence {
 }
 
 export const danglingProviderReference: Rule = {
-  id: 'config/dangling-provider-reference',
+  id: 'plugin/dangling-provider-reference',
   description:
     'signalk-healthcheck watches a data connection that is not in settings.json, so the watch never fires',
   defaultSeverity: 'warn',
@@ -140,7 +146,40 @@ export const danglingProviderReference: Rule = {
       const provider = providers[index]
 
       if (provider === undefined) {
-        if (isServerSource(id) || Object.hasOwn(plugins, id)) continue
+        if (isServerSource(id)) continue
+        if (Object.hasOwn(plugins, id)) {
+          const plugin = plugins[id]
+          if (isObject(plugin) && plugin.enabled === false) {
+            findings.push({
+              title: `Healthcheck watches "${id}", a plugin that is switched off`,
+              detail:
+                `signalk-healthcheck is set to watch "${id}", which is a ` +
+                'plugin, not a data connection, and that plugin is disabled. ' +
+                'The server does not start a disabled plugin, so it sends no ' +
+                'data and has no statistics, and healthcheck skips the watch ' +
+                'on every check without raising anything. If the plugin is ' +
+                'off on purpose, the watch is doing nothing; if it was meant ' +
+                'to be on, nothing is watching it.',
+              evidence: [
+                watchEvidence(id),
+                {
+                  path: `server.pluginConfig.${id}.enabled`,
+                  value: false,
+                  file: `plugin-config-data/${id}.json`
+                }
+              ],
+              severity: 'info',
+              remediation: {
+                kind: 'manual',
+                description:
+                  `Either turn the "${id}" plugin back on under Server → ` +
+                  'Plugin Config, or turn its watch off in Server → Plugin ' +
+                  'Config → SignalK Healthcheck → Providers.'
+              }
+            })
+          }
+          continue
+        }
         findings.push({
           title: `Healthcheck watches "${id}", which is not a data connection`,
           detail:
@@ -168,8 +207,9 @@ export const danglingProviderReference: Rule = {
               'enable the watch on the one you meant. The stale ' +
               `"${id}" entry is not listed there; if it is still in ` +
               `${CONFIG_FILE} after saving, remove it by hand.`,
-            target: `pluginConfig.${PLUGIN_ID}.configuration.providers.${id}`,
-            currentValue: true
+            target: `pluginConfig.${PLUGIN_ID}.configuration.providers.${id}.enabled`,
+            currentValue: true,
+            proposedValue: false
           }
         })
         continue
