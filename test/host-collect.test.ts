@@ -315,6 +315,63 @@ describe('collectHostFacts()', () => {
     expect(facts!.journald!.storage).toBe('persistent')
     expect(facts!.journald!.files).toEqual(['/etc/systemd/journald.conf'])
   })
+
+  it('reads the Pi under-voltage alarm from the rpi_volt hwmon device', async () => {
+    const root = await fakeRoot({
+      'sys/firmware/devicetree/base/model': 'Raspberry Pi 4 Model B Rev 1.4\0',
+      'sys/class/hwmon/hwmon0/name': 'cpu_thermal\n',
+      'sys/class/hwmon/hwmon0/in0_lcrit_alarm': '1\n',
+      'sys/class/hwmon/hwmon1/name': 'rpi_volt\n',
+      'sys/class/hwmon/hwmon1/in0_lcrit_alarm': '1\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.rpiHealth).toEqual({
+      model: 'Raspberry Pi 4 Model B Rev 1.4',
+      hwmon: '/sys/class/hwmon/hwmon1',
+      underVoltage: true
+    })
+  })
+
+  it('reads a clear alarm as a supply holding up', async () => {
+    const root = await fakeRoot({
+      'sys/class/hwmon/hwmon2/name': 'rpi_volt\n',
+      'sys/class/hwmon/hwmon2/in0_lcrit_alarm': '0\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    // No model: a container masks /sys/firmware, and rpi_volt alone marks a Pi.
+    expect(facts!.rpiHealth).toEqual({
+      model: null,
+      hwmon: '/sys/class/hwmon/hwmon2',
+      underVoltage: false
+    })
+  })
+
+  it('keeps a Pi with no rpi_volt sensor as a Pi it could not read', async () => {
+    const root = await fakeRoot({
+      'sys/firmware/devicetree/base/model': 'Raspberry Pi 5 Model B Rev 1.0\0',
+      'sys/class/hwmon/hwmon0/name': 'cpu_thermal\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.rpiHealth).toEqual({
+      model: 'Raspberry Pi 5 Model B Rev 1.0',
+      hwmon: null,
+      underVoltage: null
+    })
+  })
+
+  it.each([
+    ['an empty machine', {}],
+    [
+      'a board that is not a Pi',
+      {
+        'sys/firmware/devicetree/base/model': 'Pine64 RockPro64 v2.1\0',
+        'sys/class/hwmon/hwmon0/name': 'cpu_thermal\n'
+      }
+    ]
+  ])('has no rpiHealth on %s', async (_label, files) => {
+    const facts = await collectHostFacts(opts(await fakeRoot(files)))
+    expect(facts!.rpiHealth).toBeNull()
+  })
 })
 
 describe('parseTimespanSec()', () => {
