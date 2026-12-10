@@ -33,7 +33,7 @@ import { cronRebootUnguarded } from './cron-reboot-unguarded.js'
 import { kioskBrowserNoDisplay } from './kiosk-browser-no-display.js'
 import { watchdogTimeoutMismatch } from './watchdog-timeout-mismatch.js'
 import { journaldNoMaxUse } from './journald-no-max-use.js'
-import { deviceReferencedNotPresent } from './device-referenced-not-present.js'
+import { canInterfaceMissing } from './can-interface-missing.js'
 
 export const rules: readonly Rule[] = [
   serverVersionAdvisories,
@@ -54,7 +54,7 @@ export const rules: readonly Rule[] = [
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
-  deviceReferencedNotPresent
+  canInterfaceMissing
 ]
 
 export {
@@ -76,5 +76,5 @@ export {
   kioskBrowserNoDisplay,
   watchdogTimeoutMismatch,
   journaldNoMaxUse,
-  deviceReferencedNotPresent
+  canInterfaceMissing
 }

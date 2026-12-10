@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { deviceReferencedNotPresent } from '../../src/rules/device-referenced-not-present.js'
+import { canInterfaceMissing } from '../../src/rules/can-interface-missing.js'
 import { lint } from '../../src/lint.js'
 import { rules } from '../../src/rules/index.js'
 import { Snapshot } from '../../src/types.js'
@@ -21,9 +21,9 @@ function providersOf(snapshot: Snapshot): Providers {
     .pipedProviders as Providers
 }
 
-const rule = deviceReferencedNotPresent
+const rule = canInterfaceMissing
 
-describe('host/device-referenced-not-present', () => {
+describe('host/can-interface-missing', () => {
   it('stays clean on a bench box whose vcan shim carries the name', () => {
     expect(rule.evaluate(fixture('can-interface-vcan-bench'))).toEqual([])
   })

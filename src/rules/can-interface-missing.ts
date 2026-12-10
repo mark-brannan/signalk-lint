@@ -1,5 +1,5 @@
 /**
- * Rule: host/device-referenced-not-present
+ * Rule: host/can-interface-missing
  *
  * An enabled NMEA 2000 connection names a CAN interface this machine does
  * not have. Signal K retries the open every few seconds and logs an error
@@ -60,8 +60,8 @@ function canInterfacesOf(provider: PipedProvider): string[] {
   return names
 }
 
-export const deviceReferencedNotPresent: Rule = {
-  id: 'host/device-referenced-not-present',
+export const canInterfaceMissing: Rule = {
+  id: 'host/can-interface-missing',
   description:
     'An enabled NMEA 2000 connection names a CAN interface this machine does not have',
   defaultSeverity: 'warn',
