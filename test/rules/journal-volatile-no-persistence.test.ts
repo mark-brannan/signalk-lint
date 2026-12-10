@@ -65,13 +65,8 @@ describe('host/journal-volatile-no-persistence', () => {
     expect(rule.evaluate(fixture('host-journal-none'))).toEqual([])
   })
 
-  it('reports that it could not see when no journald config was read', () => {
-    const findings = rule.evaluate(fixture('host-journal-unread'))
-    expect(findings).toHaveLength(1)
-    expect(findings[0]?.severity).toBe('info')
-    expect(findings[0]?.evidence).toEqual([
-      { path: 'host.journald.files', value: [] }
-    ])
+  it('does not fire on a host with no journald config, such as a container', () => {
+    expect(rule.evaluate(fixture('host-no-journald'))).toEqual([])
   })
 
   it('declares the host facts it needs, so absence skips it visibly', () => {

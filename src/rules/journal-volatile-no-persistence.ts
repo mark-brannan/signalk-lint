@@ -20,8 +20,8 @@
  * A hand-made /var/log/journal that journald has not flushed into yet reads
  * as fine -- a miss, never a false accusation.
  *
- * No journald config read at all is reported as not evaluated: the files
- * that decide this were invisible to the capture.
+ * No journald config read at all is silent: a container or a host without
+ * systemd looks exactly like that, and has no journal to keep.
  *
  * Provenance: opinion. What each Storage= value does is documented; that a
  * boat should keep its journal across reboots, against the SD-card wear
@@ -29,10 +29,6 @@
  */
 import { Rule, RuleFinding, Snapshot } from '../types.js'
 import { journaldOf } from './host-facts.js'
-
-const REFERENCES = [
-  'https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html#Storage='
-]
 
 export const journalVolatileNoPersistence: Rule = {
   id: 'host/journal-volatile-no-persistence',
@@ -46,27 +42,7 @@ export const journalVolatileNoPersistence: Rule = {
     const journald = journaldOf(snapshot)
     if (journald === null) return []
 
-    if (journald.files.length === 0) {
-      return [
-        {
-          title: 'Could not read any journald configuration',
-          detail:
-            'No journald.conf or conf.d drop-in was readable in this capture, ' +
-            'so whether the journal survives a reboot was not checked. ' +
-            'Treat this as unknown, not as a pass.',
-          evidence: [{ path: 'host.journald.files', value: [] }],
-          severity: 'info',
-          remediation: {
-            kind: 'manual',
-            description:
-              'Run journalctl --list-boots on the boat computer. One boot ' +
-              'listed after a reboot means earlier boots were not kept.'
-          },
-          references: REFERENCES
-        }
-      ]
-    }
-
+    if (journald.files.length === 0) return []
     if (journald.storage === 'none') return []
     const volatile = journald.storage === 'volatile'
     if (!volatile && journald.persistentJournalDir) return []
@@ -105,7 +81,9 @@ export const journalVolatileNoPersistence: Rule = {
             'should then exist. Set SystemMaxUse there too, so the journal ' +
             'cannot crowd the SD card.'
         },
-        references: REFERENCES
+        references: [
+          'https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html#Storage='
+        ]
       }
     ]
   }
