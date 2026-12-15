@@ -60,9 +60,10 @@ export const undervoltageLatched: Rule = {
           remediation: {
             kind: 'manual',
             description:
-              'Run vcgencmd get_throttled on the Pi itself. 0x0 means no ' +
-              'under-voltage has been seen; bit 0x1 or 0x10000 set means ' +
-              'the supply has sagged.'
+              'Run vcgencmd get_throttled on the Pi itself, under load. ' +
+              'Bit 0x1 or 0x10000 set means the supply has sagged. A clear ' +
+              'reading is not proof of a good supply: whether something ' +
+              'else on the Pi resets those bits has not been checked.'
           },
           references: REFERENCES
         }
