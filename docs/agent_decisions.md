@@ -45,3 +45,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261210t070041z
 - host/undervoltage-latched keeps its planned id although sysfs gives a two-second latch, not since-boot history. Undo: rename the id before release ([#49](https://github.com/mark-brannan/signalk-lint/pull/49))
+
+### 20261215t061047z
+- malformed pipedProviders evidence withholds an object or array value as null (settings.json is unredacted) Undo: show the raw value ([#47](https://github.com/mark-brannan/signalk-lint/pull/47#discussion_r4924374944)) ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
