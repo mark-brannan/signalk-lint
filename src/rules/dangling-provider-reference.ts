@@ -44,6 +44,12 @@
  * connection off is a deliberate act, and the watch may simply be waiting
  * for it to come back.
  *
+ * A watched id that is neither a connection nor a plugin with a saved config
+ * is reported as a missing connection. It could in principle be a plugin that
+ * the server starts with no saved config (one that ships enabled by default);
+ * that case cannot be told from a renamed connection here, and the renamed
+ * connection is the failure this rule exists for, so it takes the warn.
+ *
  * settings.json unreadable: reported, not passed. An unread connection list
  * is not an empty one, and a watch whose target cannot be checked is the
  * thing this rule exists to surface.
@@ -79,15 +85,19 @@ function isServerSource(id: string): boolean {
   return SERVER_SOURCE_IDS.has(id) || id.startsWith('ws.')
 }
 
-/** The ids of enabled provider watches, in config order. */
+/**
+ * The ids of enabled provider watches, in config order. Enabled is a truthy
+ * test, as in healthcheck's own `if (providers[id].enabled)`: a watch saved as
+ * `1` or "true" is live there, so it must be live here.
+ */
 function enabledWatchesOf(plugin: unknown): string[] {
-  if (!isObject(plugin) || plugin.enabled !== true) return []
+  if (!isObject(plugin) || !plugin.enabled) return []
   const configuration = plugin.configuration
   if (!isObject(configuration)) return []
   const providers = configuration.providers
   if (!isObject(providers)) return []
   return Object.entries(providers)
-    .filter(([, watch]) => isObject(watch) && watch.enabled === true)
+    .filter(([, watch]) => isObject(watch) && Boolean(watch.enabled))
     .map(([id]) => id)
 }
 
@@ -116,12 +126,17 @@ export const danglingProviderReference: Rule = {
     const providers = pipedProvidersOf(snapshot)
     if (providers === null) {
       const settings = snapshot.server.settings
+      // Ids that need no connection lookup are not unchecked.
+      const unchecked = watches.filter(
+        (id) => !isServerSource(id) && !Object.hasOwn(plugins, id)
+      )
+      if (unchecked.length === 0) return []
       return [
         {
           title: 'Cannot check which data connections healthcheck watches',
           detail:
             'signalk-healthcheck is watching data connections ' +
-            `(${watches.join(', ')}), but settings.json is missing or its ` +
+            `(${unchecked.join(', ')}), but settings.json is missing or its ` +
             'connection list is unreadable, so this check cannot tell ' +
             'whether those connections exist. A watch on a connection that ' +
             'is not there never raises an alarm, and nothing else will say so.',
@@ -130,10 +145,12 @@ export const danglingProviderReference: Rule = {
               ? { path: 'server.settings', value: null }
               : {
                   path: 'server.settings.pipedProviders',
-                  value: settings.pipedProviders ?? null,
+                  // Never the raw value: a malformed list can hold other
+                  // connections' credentials.
+                  value: null,
                   file: 'settings.json'
                 },
-            ...watches.map(watchEvidence)
+            ...unchecked.map(watchEvidence)
           ],
           severity: 'info'
         }
@@ -142,8 +159,14 @@ export const danglingProviderReference: Rule = {
 
     const findings: RuleFinding[] = []
     for (const id of watches) {
-      const index = providers.findIndex((provider) => provider.id === id)
-      const provider = providers[index]
+      // Duplicate ids: prefer an enabled entry, so a disabled first one
+      // does not hide a live second one.
+      const matches = providers
+        .map((entry, at) => ({ entry, at }))
+        .filter(({ entry }) => entry.id === id)
+      const match = matches.find(({ entry }) => isEnabled(entry)) ?? matches[0]
+      const provider = match?.entry
+      const index = match?.at ?? -1
 
       if (provider === undefined) {
         if (isServerSource(id)) continue
@@ -206,10 +229,7 @@ export const danglingProviderReference: Rule = {
               'Providers, which lists only the connections that exist, and ' +
               'enable the watch on the one you meant. The stale ' +
               `"${id}" entry is not listed there; if it is still in ` +
-              `${CONFIG_FILE} after saving, remove it by hand.`,
-            target: `pluginConfig.${PLUGIN_ID}.configuration.providers.${id}.enabled`,
-            currentValue: true,
-            proposedValue: false
+              `${CONFIG_FILE} after saving, remove it by hand.`
           }
         })
         continue

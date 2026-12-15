@@ -169,9 +169,37 @@ describe('plugin/dangling-provider-reference', () => {
     expect(findings).toHaveLength(1)
     expect(findings[0]?.evidence[0]).toEqual({
       path: 'server.settings.pipedProviders',
-      value: 'n2k-can0',
+      value: null,
       file: 'settings.json'
     })
+  })
+
+  it('stays silent when settings are unreadable and every watch needs no lookup', () => {
+    const snapshot = fixture('healthcheck-provider-no-settings')
+    const providers = healthcheckOf(snapshot).configuration.providers
+    for (const id of Object.keys(providers)) delete providers[id]
+    providers['ws.chartplotter'] = { enabled: true }
+    expect(rule.evaluate(snapshot)).toEqual([])
+  })
+
+  it('treats a truthy but non-true watch flag as enabled', () => {
+    const snapshot = fixture('healthcheck-provider-present')
+    healthcheckOf(snapshot).configuration.providers['gone'] = { enabled: 1 }
+    const findings = rule.evaluate(snapshot)
+    expect(findings.map((f) => f.evidence[0]?.path)).toEqual([
+      watchPath('gone')
+    ])
+  })
+
+  it('does not report a duplicate id when any entry is enabled', () => {
+    const snapshot = fixture('healthcheck-provider-present')
+    const list = snapshot.server.settings!.pipedProviders as {
+      id: string
+      enabled?: boolean
+    }[]
+    const first = list[0]!
+    list.unshift({ id: first.id, enabled: false })
+    expect(rule.evaluate(snapshot)).toEqual([])
   })
 
   it('is pure', () => {
