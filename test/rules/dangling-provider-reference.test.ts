@@ -93,13 +93,9 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('flags a watch keyed by a disabled plugin, at info', () => {
-    const snapshot = fixture('healthcheck-provider-present')
-    const plugins = snapshot.server.pluginConfig as Record<
-      string,
-      { enabled: unknown }
-    >
-    plugins['venus']!.enabled = false
-    const findings = rule.evaluate(snapshot)
+    const findings = rule.evaluate(
+      fixture('healthcheck-provider-plugin-disabled')
+    )
     expect(findings).toHaveLength(1)
     expect(findings[0]?.severity).toBe('info')
     expect(findings[0]?.evidence).toEqual([
@@ -117,21 +113,17 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('does not fire on a plugin-id watch whose plugin has no enabled key', () => {
-    const snapshot = fixture('healthcheck-provider-present')
-    const plugins = snapshot.server.pluginConfig as Record<
-      string,
-      { enabled?: unknown }
-    >
-    delete plugins['venus']!.enabled
-    expect(rule.evaluate(snapshot)).toEqual([])
+    expect(
+      rule.evaluate(fixture('healthcheck-provider-plugin-no-enabled-key'))
+    ).toEqual([])
   })
 
   it('does not fire on a watch of a websocket or server source', () => {
-    const snapshot = fixture('healthcheck-provider-present')
-    const providers = healthcheckOf(snapshot).configuration.providers
-    providers['ws'] = { enabled: true }
-    providers['ws.chartplotter'] = { enabled: true }
-    providers['signalk-server'] = { enabled: true }
+    const snapshot = fixture('healthcheck-provider-server-sources')
+    const ids = Object.keys(healthcheckOf(snapshot).configuration.providers)
+    expect(ids).toEqual(
+      expect.arrayContaining(['ws', 'ws.chartplotter', 'tcp', 'courseApi'])
+    )
     expect(rule.evaluate(snapshot)).toEqual([])
   })
 
@@ -144,9 +136,9 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('does not fire when the healthcheck plugin is disabled', () => {
-    const snapshot = fixture('healthcheck-provider-dangling')
-    healthcheckOf(snapshot).enabled = false
-    expect(rule.evaluate(snapshot)).toEqual([])
+    expect(rule.evaluate(fixture('healthcheck-provider-plugin-off'))).toEqual(
+      []
+    )
   })
 
   it('does not fire without a healthcheck config', () => {
@@ -168,9 +160,9 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('reports that it cannot evaluate when pipedProviders is malformed', () => {
-    const snapshot = fixture('healthcheck-provider-dangling')
-    snapshot.server.settings!.pipedProviders = 'n2k-can0'
-    const findings = rule.evaluate(snapshot)
+    const findings = rule.evaluate(
+      fixture('healthcheck-provider-list-not-array')
+    )
     expect(findings).toHaveLength(1)
     expect(findings[0]?.evidence[0]).toEqual({
       path: 'server.settings.pipedProviders',
@@ -180,34 +172,52 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('points at the unreadable entry and withholds an object found there', () => {
-    const snapshot = fixture('healthcheck-provider-dangling')
-    const list = snapshot.server.settings!.pipedProviders as unknown[]
-    list.push(7, { id: 'x', pipeElements: { password: 'hunter2' } })
-    expect(rule.evaluate(snapshot)[0]?.evidence[0]).toEqual({
+    expect(
+      rule.evaluate(fixture('healthcheck-provider-entry-number'))[0]
+        ?.evidence[0]
+    ).toEqual({
       path: 'server.settings.pipedProviders.2',
       value: 7,
       file: 'settings.json'
     })
-    list.splice(2, 1)
-    expect(rule.evaluate(snapshot)[0]?.evidence[0]).toEqual({
+    expect(
+      rule.evaluate(fixture('healthcheck-provider-entry-object'))[0]
+        ?.evidence[0]
+    ).toEqual({
       path: 'server.settings.pipedProviders.2',
       value: null,
       file: 'settings.json'
     })
   })
 
+  it('withholds a connection id that is an object', () => {
+    const findings = rule.evaluate(fixture('healthcheck-provider-id-object'))
+    const missing = findings.filter((f) => f.severity === undefined)
+    expect(missing).toHaveLength(1)
+    expect(missing[0]?.evidence.at(-1)).toEqual({
+      path: 'server.settings.pipedProviders.2.id',
+      value: null,
+      file: 'settings.json'
+    })
+  })
+
+  it('cites no connection list when settings.json has none', () => {
+    const findings = rule.evaluate(fixture('healthcheck-provider-no-list'))
+    expect(findings).toHaveLength(3)
+    for (const finding of findings) {
+      expect(finding.severity).toBeUndefined()
+      expect(finding.evidence).toHaveLength(1)
+    }
+  })
+
   it('stays silent when settings are unreadable and every watch needs no lookup', () => {
-    const snapshot = fixture('healthcheck-provider-no-settings')
-    const providers = healthcheckOf(snapshot).configuration.providers
-    for (const id of Object.keys(providers)) delete providers[id]
-    providers['ws.chartplotter'] = { enabled: true }
-    expect(rule.evaluate(snapshot)).toEqual([])
+    expect(
+      rule.evaluate(fixture('healthcheck-provider-no-settings-server-source'))
+    ).toEqual([])
   })
 
   it('treats a truthy but non-true watch flag as enabled', () => {
-    const snapshot = fixture('healthcheck-provider-present')
-    healthcheckOf(snapshot).configuration.providers['gone'] = { enabled: 1 }
-    const findings = rule.evaluate(snapshot)
+    const findings = rule.evaluate(fixture('healthcheck-provider-truthy-flag'))
     expect(findings.map((f) => f.evidence[0])).toEqual([
       {
         path: watchPath('gone'),
@@ -218,21 +228,17 @@ describe('plugin/dangling-provider-reference', () => {
   })
 
   it('does not report a duplicate id when any entry is enabled', () => {
-    const snapshot = fixture('healthcheck-provider-present')
-    const list = snapshot.server.settings!.pipedProviders as {
-      id: string
-      enabled?: boolean
-    }[]
-    const first = list[0]!
-    list.unshift({ id: first.id, enabled: false })
-    expect(rule.evaluate(snapshot)).toEqual([])
+    expect(rule.evaluate(fixture('healthcheck-provider-duplicate-id'))).toEqual(
+      []
+    )
   })
 
   it('is pure', () => {
     for (const name of [
       'healthcheck-provider-dangling',
       'healthcheck-provider-present',
-      'healthcheck-provider-no-settings'
+      'healthcheck-provider-no-settings',
+      'healthcheck-provider-no-list'
     ]) {
       const snapshot = fixture(name)
       expect(rule.evaluate(snapshot)).toEqual(rule.evaluate(snapshot))

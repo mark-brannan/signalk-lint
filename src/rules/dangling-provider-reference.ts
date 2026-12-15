@@ -71,9 +71,11 @@ const CONFIG_FILE = `plugin-config-data/${PLUGIN_ID}.json`
 
 /**
  * Ids signalk-server 2.38.0 itself feeds statistics under, from every
- * `app.handleMessage(<id>, ...)` call in its dist/: defaults, the PUT
- * handler, the stats publisher, staleness, token security, the input
- * playground and the zones notification handler.
+ * literal or constant `app.handleMessage(<id>, ...)` call in its dist/:
+ * defaults, the PUT handler, the stats publisher, staleness, token security,
+ * the input playground, the zones notification handler, the TCP interface,
+ * and the notifications, history, course and GNSS offset APIs. Calls keyed
+ * by a plugin, provider or connection id are covered elsewhere.
  */
 const SERVER_SOURCE_IDS = new Set([
   'defaults',
@@ -83,7 +85,12 @@ const SERVER_SOURCE_IDS = new Set([
   'sk-simple-token-security-config',
   'input-test',
   'self.notificationhandler',
-  'ws'
+  'ws',
+  'tcp',
+  'notificationApi',
+  'historyApi',
+  'courseApi',
+  'gnssOffsetCorrector'
 ])
 
 function isServerSource(id: string): boolean {
@@ -142,10 +149,16 @@ function malformedListEvidence(raw: unknown): Evidence {
 
 /**
  * One evidence entry per connection id, each at its own path, so every value
- * is the one observed there. An empty list is shown as itself; an entry with
- * no id has no path to show, so it is left out.
+ * is the one observed there. An empty list is shown as itself; an absent list
+ * has no path to show, nor does an entry with no id, so both are left out.
+ * An id that is an object or array is withheld (null), for the reason
+ * `malformedListEvidence` gives.
  */
-function connectionIdsEvidence(providers: PipedProvider[]): Evidence[] {
+function connectionIdsEvidence(
+  providers: PipedProvider[],
+  raw: unknown
+): Evidence[] {
+  if (raw === undefined) return []
   if (providers.length === 0) {
     return [
       {
@@ -161,7 +174,7 @@ function connectionIdsEvidence(providers: PipedProvider[]): Evidence[] {
       : [
           {
             path: `server.settings.pipedProviders.${at}.id`,
-            value: provider.id,
+            value: typeof provider.id === 'object' ? null : provider.id,
             file: 'settings.json'
           }
         ]
@@ -270,7 +283,13 @@ export const danglingProviderReference: Rule = {
             'The watch looks configured and will stay silent however dead ' +
             'the instruments behind it are. This usually means the ' +
             'connection was renamed or removed after the watch was set up.',
-          evidence: [watchEvidenceOf(id), ...connectionIdsEvidence(providers)],
+          evidence: [
+            watchEvidenceOf(id),
+            ...connectionIdsEvidence(
+              providers,
+              snapshot.server.settings?.pipedProviders
+            )
+          ],
           remediation: {
             kind: 'manual',
             description:
