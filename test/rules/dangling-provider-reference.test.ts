@@ -42,8 +42,13 @@ describe('plugin/dangling-provider-reference', () => {
         file: 'plugin-config-data/signalk-healthcheck.json'
       },
       {
-        path: 'server.settings.pipedProviders',
-        value: ['n2k-can1', 'ais-usb'],
+        path: 'server.settings.pipedProviders.0.id',
+        value: 'n2k-can1',
+        file: 'settings.json'
+      },
+      {
+        path: 'server.settings.pipedProviders.1.id',
+        value: 'ais-usb',
         file: 'settings.json'
       }
     ])
@@ -169,6 +174,23 @@ describe('plugin/dangling-provider-reference', () => {
     expect(findings).toHaveLength(1)
     expect(findings[0]?.evidence[0]).toEqual({
       path: 'server.settings.pipedProviders',
+      value: 'n2k-can0',
+      file: 'settings.json'
+    })
+  })
+
+  it('points at the unreadable entry and withholds an object found there', () => {
+    const snapshot = fixture('healthcheck-provider-dangling')
+    const list = snapshot.server.settings!.pipedProviders as unknown[]
+    list.push(7, { id: 'x', pipeElements: { password: 'hunter2' } })
+    expect(rule.evaluate(snapshot)[0]?.evidence[0]).toEqual({
+      path: 'server.settings.pipedProviders.2',
+      value: 7,
+      file: 'settings.json'
+    })
+    list.splice(2, 1)
+    expect(rule.evaluate(snapshot)[0]?.evidence[0]).toEqual({
+      path: 'server.settings.pipedProviders.2',
       value: null,
       file: 'settings.json'
     })
@@ -186,8 +208,12 @@ describe('plugin/dangling-provider-reference', () => {
     const snapshot = fixture('healthcheck-provider-present')
     healthcheckOf(snapshot).configuration.providers['gone'] = { enabled: 1 }
     const findings = rule.evaluate(snapshot)
-    expect(findings.map((f) => f.evidence[0]?.path)).toEqual([
-      watchPath('gone')
+    expect(findings.map((f) => f.evidence[0])).toEqual([
+      {
+        path: watchPath('gone'),
+        value: 1,
+        file: 'plugin-config-data/signalk-healthcheck.json'
+      }
     ])
   })
 

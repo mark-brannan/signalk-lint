@@ -59,7 +59,12 @@
  */
 import { Evidence, Rule, RuleFinding, Snapshot } from '../types.js'
 import { isObject } from '../is-object.js'
-import { isEnabled, pipedProvidersOf } from './piped-providers.js'
+import {
+  isEnabled,
+  isPipedProvider,
+  PipedProvider,
+  pipedProvidersOf
+} from './piped-providers.js'
 
 const PLUGIN_ID = 'signalk-healthcheck'
 const CONFIG_FILE = `plugin-config-data/${PLUGIN_ID}.json`
@@ -90,23 +95,77 @@ function isServerSource(id: string): boolean {
  * test, as in healthcheck's own `if (providers[id].enabled)`: a watch saved as
  * `1` or "true" is live there, so it must be live here.
  */
-function enabledWatchesOf(plugin: unknown): string[] {
-  if (!isObject(plugin) || !plugin.enabled) return []
+function enabledWatchesOf(plugin: unknown): Map<string, unknown> {
+  const watches = new Map<string, unknown>()
+  if (!isObject(plugin) || !plugin.enabled) return watches
   const configuration = plugin.configuration
-  if (!isObject(configuration)) return []
+  if (!isObject(configuration)) return watches
   const providers = configuration.providers
-  if (!isObject(providers)) return []
-  return Object.entries(providers)
-    .filter(([, watch]) => isObject(watch) && Boolean(watch.enabled))
-    .map(([id]) => id)
+  if (!isObject(providers)) return watches
+  for (const [id, watch] of Object.entries(providers)) {
+    if (isObject(watch) && Boolean(watch.enabled))
+      watches.set(id, watch.enabled)
+  }
+  return watches
 }
 
-function watchEvidence(id: string): Evidence {
+/** A watch's `enabled` flag as saved: `1` or "true" stays what it is. */
+function watchEvidence(id: string, enabled: unknown): Evidence {
   return {
     path: `server.pluginConfig.${PLUGIN_ID}.configuration.providers.${id}.enabled`,
-    value: true,
+    value: enabled,
     file: CONFIG_FILE
   }
+}
+
+/**
+ * Where settings.json's connection list stops being readable, and what is
+ * there: the list itself when it is not an array, else its first unreadable
+ * entry. settings.json is captured unredacted and an entry can hold another
+ * service's credentials, so an object or array found there is withheld
+ * (null), never copied into the finding.
+ */
+function malformedListEvidence(raw: unknown): Evidence {
+  let path = 'server.settings.pipedProviders'
+  let value = raw
+  if (Array.isArray(raw)) {
+    const at = raw.findIndex((entry) => !isPipedProvider(entry))
+    path += `.${at}`
+    value = raw[at]
+  }
+  return {
+    path,
+    value: typeof value === 'object' ? null : value,
+    file: 'settings.json'
+  }
+}
+
+/**
+ * One evidence entry per connection id, each at its own path, so every value
+ * is the one observed there. An empty list is shown as itself; an entry with
+ * no id has no path to show, so it is left out.
+ */
+function connectionIdsEvidence(providers: PipedProvider[]): Evidence[] {
+  if (providers.length === 0) {
+    return [
+      {
+        path: 'server.settings.pipedProviders',
+        value: [],
+        file: 'settings.json'
+      }
+    ]
+  }
+  return providers.flatMap((provider, at) =>
+    provider.id === undefined
+      ? []
+      : [
+          {
+            path: `server.settings.pipedProviders.${at}.id`,
+            value: provider.id,
+            file: 'settings.json'
+          }
+        ]
+  )
 }
 
 export const danglingProviderReference: Rule = {
@@ -120,8 +179,11 @@ export const danglingProviderReference: Rule = {
     const plugins = snapshot.server.pluginConfig
     if (!isObject(plugins)) return []
 
-    const watches = enabledWatchesOf(plugins[PLUGIN_ID])
+    const watchFlags = enabledWatchesOf(plugins[PLUGIN_ID])
+    const watches = [...watchFlags.keys()]
     if (watches.length === 0) return []
+    const watchEvidenceOf = (id: string): Evidence =>
+      watchEvidence(id, watchFlags.get(id))
 
     const providers = pipedProvidersOf(snapshot)
     if (providers === null) {
@@ -143,14 +205,8 @@ export const danglingProviderReference: Rule = {
           evidence: [
             settings === null
               ? { path: 'server.settings', value: null }
-              : {
-                  path: 'server.settings.pipedProviders',
-                  // Never the raw value: a malformed list can hold other
-                  // connections' credentials.
-                  value: null,
-                  file: 'settings.json'
-                },
-            ...unchecked.map(watchEvidence)
+              : malformedListEvidence(settings.pipedProviders),
+            ...unchecked.map(watchEvidenceOf)
           ],
           severity: 'info'
         }
@@ -184,7 +240,7 @@ export const danglingProviderReference: Rule = {
                 'off on purpose, the watch is doing nothing; if it was meant ' +
                 'to be on, nothing is watching it.',
               evidence: [
-                watchEvidence(id),
+                watchEvidenceOf(id),
                 {
                   path: `server.pluginConfig.${id}.enabled`,
                   value: false,
@@ -214,14 +270,7 @@ export const danglingProviderReference: Rule = {
             'The watch looks configured and will stay silent however dead ' +
             'the instruments behind it are. This usually means the ' +
             'connection was renamed or removed after the watch was set up.',
-          evidence: [
-            watchEvidence(id),
-            {
-              path: 'server.settings.pipedProviders',
-              value: providers.map((p) => p.id ?? null),
-              file: 'settings.json'
-            }
-          ],
+          evidence: [watchEvidenceOf(id), ...connectionIdsEvidence(providers)],
           remediation: {
             kind: 'manual',
             description:
@@ -246,7 +295,7 @@ export const danglingProviderReference: Rule = {
             'If the connection is off on purpose, the watch is doing nothing; ' +
             'if it was meant to be on, nothing is watching it.',
           evidence: [
-            watchEvidence(id),
+            watchEvidenceOf(id),
             {
               path: `server.settings.pipedProviders.${index}.enabled`,
               value: false,
