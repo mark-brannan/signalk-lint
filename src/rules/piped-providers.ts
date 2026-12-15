@@ -83,7 +83,7 @@ const NMEA_PROTOCOLS = new Set(['NMEA2000', 'NMEA0183'])
  * collector's rule -- half a snapshot is useful, a crash is not -- has to hold
  * here too.
  */
-function isPipedProvider(value: unknown): value is PipedProvider {
+export function isPipedProvider(value: unknown): value is PipedProvider {
   if (!isObject(value)) return false
 
   const elements = value.pipeElements
