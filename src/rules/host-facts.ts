@@ -17,6 +17,7 @@ import {
   HostFileFacts,
   JournaldFacts,
   NetworkInterfaceFacts,
+  RpiHealthFacts,
   Snapshot,
   SystemdDropinFacts,
   TimeSyncFacts,
@@ -173,6 +174,23 @@ export function watchdogOf(snapshot: Snapshot): WatchdogFacts | null {
     runtimeWatchdogRaw: watchdog.runtimeWatchdogRaw ?? null,
     runtimeWatchdogSec: watchdog.runtimeWatchdogSec ?? null,
     devices
+  }
+}
+
+export function rpiHealthOf(snapshot: Snapshot): RpiHealthFacts | null {
+  const rpi = snapshot.host?.rpiHealth
+  if (
+    !isObject(rpi) ||
+    !isStringOrNull(rpi.model ?? null) ||
+    !isStringOrNull(rpi.hwmon ?? null) ||
+    !isBooleanOrNull(rpi.underVoltage ?? null)
+  ) {
+    return null
+  }
+  return {
+    model: rpi.model ?? null,
+    hwmon: rpi.hwmon ?? null,
+    underVoltage: rpi.underVoltage ?? null
   }
 }
 
