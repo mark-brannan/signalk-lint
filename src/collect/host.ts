@@ -517,13 +517,24 @@ async function journald(root: string): Promise<JournaldFacts | null> {
  * container masks /sys/firmware, so the hwmon device is often the only sign;
  * a Pi kernel without the hwmon driver leaves only the model, and is then
  * a Pi whose supply could not be read.
+ *
+ * /proc/cpuinfo is the third sign: a container does not mask it, and an ARM
+ * Pi kernel prints "Model : Raspberry Pi ..." there. A Pi in a container
+ * with /sys masked and no hwmon driver is thereby still found. What is left
+ * undetectable is a machine that shows none of the three, which is
+ * indistinguishable from a board that is not a Pi; reporting "could not
+ * check" for that would put an info finding on every Linux host.
  */
 async function rpiHealth(root: string): Promise<RpiHealthFacts | null> {
   const modelRaw = await readTrimmed(
     join(root, 'sys/firmware/devicetree/base/model')
   )
   // Device-tree strings are NUL-terminated.
-  const model = modelRaw === null ? null : modelRaw.replace(/\0+$/, '')
+  let model = modelRaw === null ? null : modelRaw.replace(/\0+$/, '')
+  if (model === null) {
+    const cpuinfo = await readTrimmed(join(root, 'proc/cpuinfo'))
+    model = cpuinfo?.match(/^Model\s*:\s*(.+)$/m)?.[1]?.trim() ?? null
+  }
 
   let hwmon: string | null = null
   let underVoltage: boolean | null = null

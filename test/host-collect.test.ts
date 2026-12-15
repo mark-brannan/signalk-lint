@@ -359,8 +359,26 @@ describe('collectHostFacts()', () => {
     })
   })
 
+  it('finds a Pi in a container with /sys masked, from /proc/cpuinfo', async () => {
+    const root = await fakeRoot({
+      'proc/cpuinfo':
+        'processor\t: 0\nBogoMIPS\t: 108.00\n\n' +
+        'Hardware\t: BCM2711\nModel\t\t: Raspberry Pi 4 Model B Rev 1.4\n'
+    })
+    const facts = await collectHostFacts(opts(root))
+    expect(facts!.rpiHealth).toEqual({
+      model: 'Raspberry Pi 4 Model B Rev 1.4',
+      hwmon: null,
+      underVoltage: null
+    })
+  })
+
   it.each([
     ['an empty machine', {}],
+    [
+      'an x86 cpuinfo',
+      { 'proc/cpuinfo': 'processor\t: 0\nmodel name\t: Intel(R) Core(TM)\n' }
+    ],
     [
       'a board that is not a Pi',
       {
