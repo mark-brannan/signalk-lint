@@ -40,6 +40,12 @@ describe('parseSnapshot()', () => {
     expect(() => lint(snapshot, {}, rules)).not.toThrow()
   })
 
+  it('fills rpiHealth as null on a v3 capture that has host facts', () => {
+    const snapshot = parseSnapshot(fixtureText('host-journal-volatile'))
+    expect(snapshot.host!.rpiHealth).toBeNull()
+    expect(snapshot.host!.journald).not.toBeNull()
+  })
+
   it('leaves a current capture untouched', () => {
     const snapshot = parseSnapshot(fixtureText('vulnerable-server'))
     expect(snapshot.server.version).toBe('2.18.0')
