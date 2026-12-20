@@ -31,6 +31,7 @@ import {
   HostFileFacts,
   JournaldFacts,
   NetworkInterfaceFacts,
+  RpiHealthFacts,
   SystemdDropinFacts,
   TimeSyncFacts,
   WatchdogFacts
@@ -503,6 +504,57 @@ async function journald(root: string): Promise<JournaldFacts | null> {
   }
 }
 
+/**
+ * Raspberry Pi supply health, from sysfs alone -- no vcgencmd, which needs
+ * the video group and is often absent in a container.
+ *
+ * The under-voltage bit comes from the hwmon device the Pi firmware driver
+ * registers (name "rpi_volt"), not from the firmware device's get_throttled
+ * file: that one is deprecated and logs a kernel warning with a stack trace
+ * on first read, which a read-only linter has no business causing.
+ *
+ * Either the device-tree model or the rpi_volt device marks a Pi. A Docker
+ * container masks /sys/firmware, so the hwmon device is often the only sign;
+ * a Pi kernel without the hwmon driver leaves only the model, and is then
+ * a Pi whose supply could not be read.
+ *
+ * /proc/cpuinfo is the third sign: a container does not mask it, and an ARM
+ * Pi kernel prints "Model : Raspberry Pi ..." there. A Pi in a container
+ * with /sys masked and no hwmon driver is thereby still found. What is left
+ * undetectable is a machine that shows none of the three, which is
+ * indistinguishable from a board that is not a Pi; reporting "could not
+ * check" for that would put an info finding on every Linux host.
+ */
+async function rpiHealth(root: string): Promise<RpiHealthFacts | null> {
+  const modelRaw = await readTrimmed(
+    join(root, 'sys/firmware/devicetree/base/model')
+  )
+  // Device-tree strings are NUL-terminated.
+  let model = modelRaw === null ? null : modelRaw.replace(/\0+$/, '')
+  if (model === null) {
+    const cpuinfo = await readTrimmed(join(root, 'proc/cpuinfo'))
+    model = cpuinfo?.match(/^Model\s*:\s*(.+)$/m)?.[1]?.trim() ?? null
+  }
+
+  let hwmon: string | null = null
+  let underVoltage: boolean | null = null
+  try {
+    for (const name of (await readdir(join(root, 'sys/class/hwmon'))).sort()) {
+      const dir = join(root, 'sys/class/hwmon', name)
+      if ((await readTrimmed(join(dir, 'name'))) !== 'rpi_volt') continue
+      hwmon = join('/sys/class/hwmon', name)
+      const alarm = await readTrimmed(join(dir, 'in0_lcrit_alarm'))
+      underVoltage = alarm === '1' ? true : alarm === '0' ? false : null
+      break
+    }
+  } catch {
+    // No hwmon class at all: nothing found, same as no rpi_volt device.
+  }
+
+  if (hwmon === null && !model?.startsWith('Raspberry Pi')) return null
+  return { model, hwmon, underVoltage }
+}
+
 export async function collectHostFacts(
   options: HostCollectOptions = {}
 ): Promise<HostFacts | null> {
@@ -527,7 +579,8 @@ export async function collectHostFacts(
     drmFacts,
     timeFacts,
     watchdogFacts,
-    journaldFacts
+    journaldFacts,
+    rpiHealthFacts
   ] = await Promise.all([
     network(root),
     gpsd(root),
@@ -537,7 +590,8 @@ export async function collectHostFacts(
     drm(root),
     time(exec),
     watchdog(root, exec),
-    journald(root)
+    journald(root),
+    rpiHealth(root)
   ])
 
   return {
@@ -549,7 +603,8 @@ export async function collectHostFacts(
     drm: drmFacts,
     time: timeFacts,
     watchdog: watchdogFacts,
-    journald: journaldFacts
+    journald: journaldFacts,
+    rpiHealth: rpiHealthFacts
   }
 }
 
