@@ -56,6 +56,7 @@ jobs:
       AGENT_BOT_APP_ID: ${{ secrets.AGENT_BOT_APP_ID }}
       AGENT_BOT_PRIVATE_KEY: ${{ secrets.AGENT_BOT_PRIVATE_KEY }}
     with:
+      allowed-bots: github-advanced-security[bot]
       prompt: |
         You are the independent reviewer for this repository. The PR was
         most likely written by another Claude session; your job is to
