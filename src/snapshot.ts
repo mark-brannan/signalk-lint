@@ -46,7 +46,11 @@ function normalize(
     // A pre-v3 capture could not have looked at the host, and null is what
     // "could not look" means -- lint() then skips host rules visibly rather
     // than running them against facts the capture never held.
-    host: raw.host ?? null,
+    // A pre-v4 one could not have read rpiHealth, and null there means "not a
+    // Pi" -- silence, which is all a capture that never looked can support.
+    host: isObject(raw.host)
+      ? { ...raw.host, rpiHealth: raw.host.rpiHealth ?? null }
+      : (raw.host ?? null),
     server: {
       ...server,
       pluginConfig: server.pluginConfig ?? null,

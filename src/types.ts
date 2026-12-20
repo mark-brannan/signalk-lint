@@ -27,8 +27,12 @@
  * /etc, systemd, cron) rather than the server's own files. Older captures
  * arrive with `host: null`, which already means "could not determine" -- an
  * older capture is exactly one that could not determine them.
+ *
+ * 3 -> 4: `host.rpiHealth` was added. A v3 capture arrives with it null,
+ * which reads as "not a Raspberry Pi" -- the one answer that makes the rule
+ * reading it stay silent rather than guess.
  */
-export const SNAPSHOT_SCHEMA_VERSION = 3
+export const SNAPSHOT_SCHEMA_VERSION = 4
 
 /** Finding format version. Consumers should check this before trusting fields. */
 export const FINDING_SCHEMA_VERSION = 1
@@ -131,6 +135,27 @@ export interface HostFacts {
   watchdog: WatchdogFacts | null
   /** journald's effective size configuration. */
   journald: JournaldFacts | null
+  /**
+   * Raspberry Pi supply health from the firmware's sysfs view. null when this
+   * is not a Raspberry Pi -- or could not be told to be one -- which is not
+   * the same as a group that could not be read: off a Pi there is nothing to
+   * report, so rules reading this stay silent rather than skip.
+   */
+  rpiHealth: RpiHealthFacts | null
+}
+
+export interface RpiHealthFacts {
+  /** /sys/firmware/devicetree/base/model, e.g. "Raspberry Pi 4 Model B Rev 1.4". */
+  model: string | null
+  /** The hwmon device the Pi firmware driver registers as rpi_volt. */
+  hwmon: string | null
+  /**
+   * That device's in0_lcrit_alarm: the firmware's sticky under-voltage bit
+   * as the kernel last polled it. The kernel polls every two seconds and
+   * clears the bit each time, so this is "under-voltage in the last few
+   * seconds", not since boot. null when no rpi_volt device could be read.
+   */
+  underVoltage: boolean | null
 }
 
 export interface NetworkInterfaceFacts {
