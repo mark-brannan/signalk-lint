@@ -45,14 +45,18 @@
  * for it to come back.
  *
  * A watched id that is neither a connection nor a plugin with a saved config
- * is reported as a missing connection. It could in principle be a plugin that
- * the server starts with no saved config (one that ships enabled by default);
- * that case cannot be told from a renamed connection here, and the renamed
- * connection is the failure this rule exists for, so it takes the warn.
+ * is reported as a missing connection. A plugin that ships enabled by default
+ * is not caught by this: the server saves its config when it first enables it
+ * (dist/interfaces/plugins.js at 2.38.0, `isEnabledByPackageEnableDefault`),
+ * so it has a file. Only a plugin switched on through the
+ * DEFAULTENABLEDPLUGINS environment variable runs with none; that case cannot
+ * be told from a renamed connection here, and the renamed connection is the
+ * failure this rule exists for, so it takes the warn.
  *
  * settings.json unreadable: reported, not passed. An unread connection list
  * is not an empty one, and a watch whose target cannot be checked is the
- * thing this rule exists to surface.
+ * thing this rule exists to surface. A watch on a switched-off plugin is
+ * still reported as that: it is read from the plugin's own config file.
  *
  * Provenance: convention. The id namespace is the server's own; the
  * consequence is verified in one plugin's source.
@@ -116,11 +120,19 @@ function enabledWatchesOf(plugin: unknown): Map<string, unknown> {
   return watches
 }
 
+/**
+ * A config value fit to show in a finding: an object or array is withheld
+ * (null), since it can hold another service's credentials.
+ */
+function withheldUnlessScalar(value: unknown): unknown {
+  return typeof value === 'object' ? null : value
+}
+
 /** A watch's `enabled` flag as saved: `1` or "true" stays what it is. */
 function watchEvidence(id: string, enabled: unknown): Evidence {
   return {
     path: `server.pluginConfig.${PLUGIN_ID}.configuration.providers.${id}.enabled`,
-    value: enabled,
+    value: withheldUnlessScalar(enabled),
     file: CONFIG_FILE
   }
 }
@@ -142,7 +154,7 @@ function malformedListEvidence(raw: unknown): Evidence {
   }
   return {
     path,
-    value: typeof value === 'object' ? null : value,
+    value: withheldUnlessScalar(value),
     file: 'settings.json'
   }
 }
@@ -174,11 +186,46 @@ function connectionIdsEvidence(
       : [
           {
             path: `server.settings.pipedProviders.${at}.id`,
-            value: typeof provider.id === 'object' ? null : provider.id,
+            value: withheldUnlessScalar(provider.id),
             file: 'settings.json'
           }
         ]
   )
+}
+
+/** Only an explicit `false`: without the key a plugin may be on by default. */
+function isPluginOff(plugin: unknown): boolean {
+  return isObject(plugin) && plugin.enabled === false
+}
+
+function pluginOffFinding(id: string, watch: Evidence): RuleFinding {
+  return {
+    title: `Healthcheck watches "${id}", a plugin that is switched off`,
+    detail:
+      `signalk-healthcheck is set to watch "${id}", which is a ` +
+      'plugin, not a data connection, and that plugin is disabled. ' +
+      'The server does not start a disabled plugin, so it sends no ' +
+      'data and has no statistics, and healthcheck skips the watch ' +
+      'on every check without raising anything. If the plugin is ' +
+      'off on purpose, the watch is doing nothing; if it was meant ' +
+      'to be on, nothing is watching it.',
+    evidence: [
+      watch,
+      {
+        path: `server.pluginConfig.${id}.enabled`,
+        value: false,
+        file: `plugin-config-data/${id}.json`
+      }
+    ],
+    severity: 'info',
+    remediation: {
+      kind: 'manual',
+      description:
+        `Either turn the "${id}" plugin back on under Server → ` +
+        'Plugin Config, or turn its watch off in Server → Plugin ' +
+        'Config → SignalK Healthcheck → Providers.'
+    }
+  }
 }
 
 export const danglingProviderReference: Rule = {
@@ -205,8 +252,12 @@ export const danglingProviderReference: Rule = {
       const unchecked = watches.filter(
         (id) => !isServerSource(id) && !Object.hasOwn(plugins, id)
       )
-      if (unchecked.length === 0) return []
+      const pluginsOff = watches
+        .filter((id) => !isServerSource(id) && isPluginOff(plugins[id]))
+        .map((id) => pluginOffFinding(id, watchEvidenceOf(id)))
+      if (unchecked.length === 0) return pluginsOff
       return [
+        ...pluginsOff,
         {
           title: 'Cannot check which data connections healthcheck watches',
           detail:
@@ -240,35 +291,8 @@ export const danglingProviderReference: Rule = {
       if (provider === undefined) {
         if (isServerSource(id)) continue
         if (Object.hasOwn(plugins, id)) {
-          const plugin = plugins[id]
-          if (isObject(plugin) && plugin.enabled === false) {
-            findings.push({
-              title: `Healthcheck watches "${id}", a plugin that is switched off`,
-              detail:
-                `signalk-healthcheck is set to watch "${id}", which is a ` +
-                'plugin, not a data connection, and that plugin is disabled. ' +
-                'The server does not start a disabled plugin, so it sends no ' +
-                'data and has no statistics, and healthcheck skips the watch ' +
-                'on every check without raising anything. If the plugin is ' +
-                'off on purpose, the watch is doing nothing; if it was meant ' +
-                'to be on, nothing is watching it.',
-              evidence: [
-                watchEvidenceOf(id),
-                {
-                  path: `server.pluginConfig.${id}.enabled`,
-                  value: false,
-                  file: `plugin-config-data/${id}.json`
-                }
-              ],
-              severity: 'info',
-              remediation: {
-                kind: 'manual',
-                description:
-                  `Either turn the "${id}" plugin back on under Server → ` +
-                  'Plugin Config, or turn its watch off in Server → Plugin ' +
-                  'Config → SignalK Healthcheck → Providers.'
-              }
-            })
+          if (isPluginOff(plugins[id])) {
+            findings.push(pluginOffFinding(id, watchEvidenceOf(id)))
           }
           continue
         }

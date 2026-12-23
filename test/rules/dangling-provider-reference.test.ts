@@ -216,6 +216,35 @@ describe('plugin/dangling-provider-reference', () => {
     ).toEqual([])
   })
 
+  it('still flags a watch on a disabled plugin when settings are unreadable', () => {
+    const findings = rule.evaluate(
+      fixture('healthcheck-provider-no-settings-plugin-disabled')
+    )
+    // Same finding as with a readable settings.json, then the unchecked rest.
+    expect(findings).toHaveLength(2)
+    expect(findings[0]).toEqual(
+      rule.evaluate(fixture('healthcheck-provider-plugin-disabled'))[0]
+    )
+    expect(findings[1]?.evidence).toEqual([
+      { path: 'server.settings', value: null },
+      {
+        path: watchPath('n2k-can0'),
+        value: true,
+        file: 'plugin-config-data/signalk-healthcheck.json'
+      }
+    ])
+  })
+
+  it('withholds a watch flag that is an object', () => {
+    const findings = rule.evaluate(fixture('healthcheck-provider-flag-object'))
+    expect(findings).toHaveLength(1)
+    expect(findings[0]?.evidence[0]).toEqual({
+      path: watchPath('gone'),
+      value: null,
+      file: 'plugin-config-data/signalk-healthcheck.json'
+    })
+  })
+
   it('treats a truthy but non-true watch flag as enabled', () => {
     const findings = rule.evaluate(fixture('healthcheck-provider-truthy-flag'))
     expect(findings.map((f) => f.evidence[0])).toEqual([
