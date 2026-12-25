@@ -58,7 +58,7 @@
             "enabled": false
           },
           "providers": {
-            "n2k-can0": {
+            "venus": {
               "enabled": true,
               "deltaWarning": 1,
               "deltaAlarm": 1,
@@ -67,7 +67,7 @@
               "sendNotification": true,
               "sendEmail": false
             },
-            "venus": {
+            "n2k-can0": {
               "enabled": true,
               "deltaWarning": 1,
               "deltaAlarm": 1,

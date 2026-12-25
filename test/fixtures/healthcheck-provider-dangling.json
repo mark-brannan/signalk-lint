@@ -85,7 +85,7 @@
               "sendNotification": true,
               "sendEmail": false
             },
-            "n2k-can1": {
+            "ais-usb": {
               "enabled": true,
               "deltaWarning": 1,
               "deltaAlarm": 1,
@@ -94,7 +94,7 @@
               "sendNotification": true,
               "sendEmail": false
             },
-            "ais-usb": {
+            "n2k-can1": {
               "enabled": true,
               "deltaWarning": 1,
               "deltaAlarm": 1,

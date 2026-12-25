@@ -112,6 +112,38 @@ describe('plugin/dangling-provider-reference', () => {
     ])
   })
 
+  it('takes the rule severity when a dead watch is last and stops a working one', () => {
+    // healthcheck's timers all check the last enabled watch in the file.
+    const cases = [
+      ['healthcheck-provider-off-connection-last', 'ais-usb', 'n2k-can1'],
+      ['healthcheck-provider-off-plugin-last', 'venus', 'n2k-can0'],
+      ['healthcheck-provider-missing-last', 'n2k-can0', 'n2k-can1']
+    ] as const
+    for (const [name, last, stopped] of cases) {
+      const finding = rule
+        .evaluate(fixture(name))
+        .find((f) => f.evidence[0]?.path === watchPath(last))
+      expect(finding, name).toBeDefined()
+      expect(finding?.severity, name).toBeUndefined()
+      expect(finding?.evidence[1], name).toEqual({
+        path: watchPath(stopped),
+        value: true,
+        file: 'plugin-config-data/signalk-healthcheck.json'
+      })
+    }
+  })
+
+  it('keeps a switched-off watch in last place at info when it stops no working one', () => {
+    const findings = rule.evaluate(
+      fixture('healthcheck-provider-off-last-stops-none')
+    )
+    const off = findings.find(
+      (f) => f.evidence[0]?.path === watchPath('ais-usb')
+    )
+    expect(off?.severity).toBe('info')
+    expect(off?.evidence).toHaveLength(2)
+  })
+
   it('does not fire on a plugin-id watch whose plugin has no enabled key', () => {
     expect(
       rule.evaluate(fixture('healthcheck-provider-plugin-no-enabled-key'))
@@ -192,7 +224,9 @@ describe('plugin/dangling-provider-reference', () => {
 
   it('withholds a connection id that is an object', () => {
     const findings = rule.evaluate(fixture('healthcheck-provider-id-object'))
-    const missing = findings.filter((f) => f.severity === undefined)
+    const missing = findings.filter(
+      (f) => f.evidence[0]?.path === watchPath('n2k-can0')
+    )
     expect(missing).toHaveLength(1)
     expect(missing[0]?.evidence.at(-1)).toEqual({
       path: 'server.settings.pipedProviders.2.id',

@@ -12,16 +12,27 @@
  * (plugin id "signalk-healthcheck"), index.js at 1.1.1:
  *
  *   plugin.start: for (var providerId in options.providers)
- *                   if (providers[providerId].enabled) ... providerCheck(...)
+ *                   if (providers[providerId].enabled) {
+ *                     var provider = providers[providerId]
+ *                     providerCheck(provider)
+ *                     setInterval(function() { providerCheck(provider) }) }
  *   providerCheck: let pvStats = app.providerStatistics[provider.id]
  *                  if (!pvStats) { app.error('Could not get statisics ...');
  *                                  return }
  *
- * So a watched id with no statistics is logged and skipped on every check:
- * no notification, no email, no failure count. Its config UI
+ * So a watched id with no statistics is logged and skipped whenever it is
+ * checked: no notification, no email, no failure count. Its config UI
  * (`updateProviderSchema`) only ever offers the ids in
  * `settings.pipedProviders`, so a key that names none of them is almost
  * always a connection renamed or removed after the watch was set up.
+ *
+ * `var provider` is one variable for the whole function, so every timer checks
+ * whatever the loop left in it: the last enabled watch in the file. Each watch
+ * is checked once at start-up, and from then on only the last one is. A dead
+ * watch in last place therefore stops every other watch as well. That is why a
+ * finding this rule rates `info` takes the rule's own severity when its watch
+ * is last and another watch could have worked, and why the finding names the
+ * watches it stops.
  *
  * Not every statistics key is a connection, though. signalk-server
  * (dist/index.js, `app.handleMessage`, at 2.38.0) counts deltas under
@@ -42,7 +53,7 @@
  * softer finding: the server never starts that connection, so it has no
  * statistics and the watch is skipped exactly as above -- but switching a
  * connection off is a deliberate act, and the watch may simply be waiting
- * for it to come back.
+ * for it to come back. In last place it is not harmless, as above.
  *
  * A watched id that is neither a connection nor a plugin with a saved config
  * is reported as a missing connection. A plugin that ships enabled by default
@@ -198,7 +209,29 @@ function isPluginOff(plugin: unknown): boolean {
   return isObject(plugin) && plugin.enabled === false
 }
 
-function pluginOffFinding(id: string, watch: Evidence): RuleFinding {
+/** `info`, or the rule's own severity when the watch stops others. */
+function softUnlessStopping(stopped: string[]): { severity?: 'info' } {
+  return stopped.length === 0 ? { severity: 'info' } : {}
+}
+
+/** What a dead watch in last place does to the others; '' when it stops none. */
+function stoppedDetail(stopped: string[]): string {
+  if (stopped.length === 0) return ''
+  const names = stopped.map((id) => `"${id}"`).join(', ')
+  return (
+    ' It also stops other watches: once started, healthcheck 1.1.1 keeps ' +
+    'checking only the last enabled watch in its config file, and this is ' +
+    `the last one. So ${names} got one check at start-up and none since, ` +
+    'and will raise no alarm if the data stops. With this watch gone, the ' +
+    'checks move to the last one left, and only to that one.'
+  )
+}
+
+function pluginOffFinding(
+  id: string,
+  stopped: string[],
+  watchEvidenceOf: (id: string) => Evidence
+): RuleFinding {
   return {
     title: `Healthcheck watches "${id}", a plugin that is switched off`,
     detail:
@@ -206,24 +239,27 @@ function pluginOffFinding(id: string, watch: Evidence): RuleFinding {
       'plugin, not a data connection, and that plugin is disabled. ' +
       'The server does not start a disabled plugin, so it sends no ' +
       'data and has no statistics, and healthcheck skips the watch ' +
-      'on every check without raising anything. If the plugin is ' +
-      'off on purpose, the watch is doing nothing; if it was meant ' +
-      'to be on, nothing is watching it.',
+      'without raising anything. If the plugin is off on purpose, the ' +
+      'watch can never fire; if it was meant to be on, nothing is ' +
+      'watching it.' +
+      stoppedDetail(stopped),
     evidence: [
-      watch,
+      watchEvidenceOf(id),
+      ...stopped.map(watchEvidenceOf),
       {
         path: `server.pluginConfig.${id}.enabled`,
         value: false,
         file: `plugin-config-data/${id}.json`
       }
     ],
-    severity: 'info',
+    ...softUnlessStopping(stopped),
     remediation: {
       kind: 'manual',
       description:
         `Either turn the "${id}" plugin back on under Server → ` +
-        'Plugin Config, or turn its watch off in Server → Plugin ' +
-        'Config → SignalK Healthcheck → Providers.'
+        'Plugin Config, or remove its watch. The Providers form in ' +
+        'SignalK Healthcheck lists only data connections, so delete ' +
+        `the "${id}" entry from ${CONFIG_FILE} by hand.`
     }
   }
 }
@@ -246,6 +282,27 @@ export const danglingProviderReference: Rule = {
       watchEvidence(id, watchFlags.get(id))
 
     const providers = pipedProvidersOf(snapshot)
+    // Duplicate ids: prefer an enabled entry, so a disabled first one
+    // does not hide a live second one.
+    const connectionOf = (id: string) => {
+      const matches = (providers ?? [])
+        .map((entry, at) => ({ entry, at }))
+        .filter(({ entry }) => entry.id === id)
+      return matches.find(({ entry }) => isEnabled(entry)) ?? matches[0]
+    }
+    const couldWork = (id: string): boolean => {
+      const connection = connectionOf(id)
+      if (connection !== undefined) return isEnabled(connection.entry)
+      return (
+        isServerSource(id) ||
+        (Object.hasOwn(plugins, id) && !isPluginOff(plugins[id]))
+      )
+    }
+    // Only for a dead id: the working watches it stops by being last. With
+    // settings.json unreadable, a watch that cannot be checked is not counted.
+    const stoppedBy = (id: string): string[] =>
+      id === watches.at(-1) ? watches.filter(couldWork) : []
+
     if (providers === null) {
       const settings = snapshot.server.settings
       // Ids that need no connection lookup are not unchecked.
@@ -254,7 +311,7 @@ export const danglingProviderReference: Rule = {
       )
       const pluginsOff = watches
         .filter((id) => !isServerSource(id) && isPluginOff(plugins[id]))
-        .map((id) => pluginOffFinding(id, watchEvidenceOf(id)))
+        .map((id) => pluginOffFinding(id, stoppedBy(id), watchEvidenceOf))
       if (unchecked.length === 0) return pluginsOff
       return [
         ...pluginsOff,
@@ -279,20 +336,14 @@ export const danglingProviderReference: Rule = {
 
     const findings: RuleFinding[] = []
     for (const id of watches) {
-      // Duplicate ids: prefer an enabled entry, so a disabled first one
-      // does not hide a live second one.
-      const matches = providers
-        .map((entry, at) => ({ entry, at }))
-        .filter(({ entry }) => entry.id === id)
-      const match = matches.find(({ entry }) => isEnabled(entry)) ?? matches[0]
-      const provider = match?.entry
-      const index = match?.at ?? -1
+      const connection = connectionOf(id)
+      const stopped = stoppedBy(id)
 
-      if (provider === undefined) {
+      if (connection === undefined) {
         if (isServerSource(id)) continue
         if (Object.hasOwn(plugins, id)) {
           if (isPluginOff(plugins[id])) {
-            findings.push(pluginOffFinding(id, watchEvidenceOf(id)))
+            findings.push(pluginOffFinding(id, stopped, watchEvidenceOf))
           }
           continue
         }
@@ -301,14 +352,16 @@ export const danglingProviderReference: Rule = {
           detail:
             `signalk-healthcheck is set to watch the data connection "${id}", ` +
             'but no connection with that id exists in settings.json. The ' +
-            'plugin looks the id up on every check, finds nothing, writes ' +
-            'an error to the server log and moves on: it never counts a ' +
-            'failure, never raises a notification and never sends an email. ' +
+            'plugin finds no statistics for it, writes an error to the ' +
+            'server log and moves on: it never counts a failure, never ' +
+            'raises a notification and never sends an email. ' +
             'The watch looks configured and will stay silent however dead ' +
             'the instruments behind it are. This usually means the ' +
-            'connection was renamed or removed after the watch was set up.',
+            'connection was renamed or removed after the watch was set up.' +
+            stoppedDetail(stopped),
           evidence: [
             watchEvidenceOf(id),
+            ...stopped.map(watchEvidenceOf),
             ...connectionIdsEvidence(
               providers,
               snapshot.server.settings?.pipedProviders
@@ -327,25 +380,27 @@ export const danglingProviderReference: Rule = {
         continue
       }
 
-      if (!isEnabled(provider)) {
+      if (!isEnabled(connection.entry)) {
         findings.push({
           title: `Healthcheck watches "${id}", a data connection that is switched off`,
           detail:
             `signalk-healthcheck is set to watch "${id}", but that ` +
             'connection is disabled in settings.json. The server does not ' +
             'start a disabled connection, so it has no statistics, and the ' +
-            'plugin skips the watch on every check without raising anything. ' +
-            'If the connection is off on purpose, the watch is doing nothing; ' +
-            'if it was meant to be on, nothing is watching it.',
+            'plugin skips the watch without raising anything. If the ' +
+            'connection is off on purpose, the watch can never fire; if it ' +
+            'was meant to be on, nothing is watching it.' +
+            stoppedDetail(stopped),
           evidence: [
             watchEvidenceOf(id),
+            ...stopped.map(watchEvidenceOf),
             {
-              path: `server.settings.pipedProviders.${index}.enabled`,
+              path: `server.settings.pipedProviders.${connection.at}.enabled`,
               value: false,
               file: 'settings.json'
             }
           ],
-          severity: 'info',
+          ...softUnlessStopping(stopped),
           remediation: {
             kind: 'manual',
             description:
