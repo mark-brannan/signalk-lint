@@ -48,3 +48,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261215t061047z
 - malformed pipedProviders evidence withholds an object or array value as null (settings.json is unredacted) Undo: show the raw value ([#47](https://github.com/mark-brannan/signalk-lint/pull/47#discussion_r4924374944)) ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
+
+### 20261225t013545z
+- dangling-provider-reference: a switched-off watch that is last in the file and stops a working one is rated warn, not info Undo: softUnlessStopping returns info always ([#47](https://github.com/mark-brannan/signalk-lint/pull/47#discussion_r5029515728)) ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
