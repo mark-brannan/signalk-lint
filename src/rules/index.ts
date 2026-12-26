@@ -36,6 +36,7 @@ import { watchdogTimeoutMismatch } from './watchdog-timeout-mismatch.js'
 import { journaldNoMaxUse } from './journald-no-max-use.js'
 import { canInterfaceMissing } from './can-interface-missing.js'
 import { journalVolatileNoPersistence } from './journal-volatile-no-persistence.js'
+import { danglingProviderReference } from './dangling-provider-reference.js'
 import { undervoltageLatched } from './undervoltage-latched.js'
 
 export const rules: readonly Rule[] = [
@@ -60,6 +61,7 @@ export const rules: readonly Rule[] = [
   journaldNoMaxUse,
   canInterfaceMissing,
   journalVolatileNoPersistence,
+  danglingProviderReference,
   undervoltageLatched
 ]
 
@@ -85,5 +87,6 @@ export {
   journaldNoMaxUse,
   canInterfaceMissing,
   journalVolatileNoPersistence,
+  danglingProviderReference,
   undervoltageLatched
 }
