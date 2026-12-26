@@ -418,7 +418,8 @@ than `@signalk/server-api` types admit — reach for it narrowly and say why.
 `ServerInternals` in `src/index.ts` is the pattern: declare the one property you
 need, not the whole untyped surface.
 
-Note that `tsc` does not typecheck `test/` (see [Local development](#local-development)). Write tests as if
+Note that `tsc` does not typecheck `test/` (see
+[Local development](#local-development)). Write tests as if it did.
 it did.
 
 ## Tests
