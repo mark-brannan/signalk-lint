@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/mark-brannan/signalk-lint/compare/v0.3.1...v0.3.2) (2026-12-26)
+
+
+### Added
+
+* **rules:** flag healthcheck watches on missing data connections ([#47](https://github.com/mark-brannan/signalk-lint/issues/47)) ([daf1f7f](https://github.com/mark-brannan/signalk-lint/commit/daf1f7f98868f9b8f7a7181ae010ae7d8a567c57))
+
 ## [0.3.1](https://github.com/mark-brannan/signalk-lint/compare/v0.3.0...v0.3.1) (2026-12-20)
 
 
