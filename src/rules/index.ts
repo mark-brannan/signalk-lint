@@ -38,6 +38,7 @@ import { canInterfaceMissing } from './can-interface-missing.js'
 import { journalVolatileNoPersistence } from './journal-volatile-no-persistence.js'
 import { danglingProviderReference } from './dangling-provider-reference.js'
 import { undervoltageLatched } from './undervoltage-latched.js'
+import { healthcheckLastWatchOnly } from './healthcheck-last-watch-only.js'
 
 export const rules: readonly Rule[] = [
   serverVersionAdvisories,
@@ -62,7 +63,8 @@ export const rules: readonly Rule[] = [
   canInterfaceMissing,
   journalVolatileNoPersistence,
   danglingProviderReference,
-  undervoltageLatched
+  undervoltageLatched,
+  healthcheckLastWatchOnly
 ]
 
 export {
@@ -88,5 +90,6 @@ export {
   canInterfaceMissing,
   journalVolatileNoPersistence,
   danglingProviderReference,
-  undervoltageLatched
+  undervoltageLatched,
+  healthcheckLastWatchOnly
 }
