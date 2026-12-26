@@ -51,3 +51,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261225t013545z
 - dangling-provider-reference: a switched-off watch that is last in the file and stops a working one is rated warn, not info Undo: softUnlessStopping returns info always ([#47](https://github.com/mark-brannan/signalk-lint/pull/47#discussion_r5029515728)) ([#47](https://github.com/mark-brannan/signalk-lint/pull/47))
+
+### 20261226t180946z
+- signalk-lint: new rule id plugin/healthcheck-last-watch-only; watch helpers shared in healthcheck-watches.ts; warns with settings.json unreadable; silent when the last watch is dead Undo: rename in the new rule file and its test ([#56](https://github.com/mark-brannan/signalk-lint/pull/56))
