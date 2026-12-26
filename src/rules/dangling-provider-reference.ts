@@ -80,73 +80,17 @@ import {
   PipedProvider,
   pipedProvidersOf
 } from './piped-providers.js'
-
-const PLUGIN_ID = 'signalk-healthcheck'
-const CONFIG_FILE = `plugin-config-data/${PLUGIN_ID}.json`
-
-/**
- * Ids signalk-server 2.38.0 itself feeds statistics under, from every
- * literal or constant `app.handleMessage(<id>, ...)` call in its dist/:
- * defaults, the PUT handler, the stats publisher, staleness, token security,
- * the input playground, the zones notification handler, the TCP interface,
- * and the notifications, history, course and GNSS offset APIs. Calls keyed
- * by a plugin, provider or connection id are covered elsewhere.
- */
-const SERVER_SOURCE_IDS = new Set([
-  'defaults',
-  'server',
-  'signalk-server',
-  'staleness',
-  'sk-simple-token-security-config',
-  'input-test',
-  'self.notificationhandler',
-  'ws',
-  'tcp',
-  'notificationApi',
-  'historyApi',
-  'courseApi',
-  'gnssOffsetCorrector'
-])
-
-function isServerSource(id: string): boolean {
-  return SERVER_SOURCE_IDS.has(id) || id.startsWith('ws.')
-}
-
-/**
- * The ids of enabled provider watches, in config order. Enabled is a truthy
- * test, as in healthcheck's own `if (providers[id].enabled)`: a watch saved as
- * `1` or "true" is live there, so it must be live here.
- */
-function enabledWatchesOf(plugin: unknown): Map<string, unknown> {
-  const watches = new Map<string, unknown>()
-  if (!isObject(plugin) || !plugin.enabled) return watches
-  const configuration = plugin.configuration
-  if (!isObject(configuration)) return watches
-  const providers = configuration.providers
-  if (!isObject(providers)) return watches
-  for (const [id, watch] of Object.entries(providers)) {
-    if (isObject(watch) && Boolean(watch.enabled))
-      watches.set(id, watch.enabled)
-  }
-  return watches
-}
-
-/**
- * A config value fit to show in a finding: an object or array is withheld
- * (null), since it can hold another service's credentials.
- */
-function withheldUnlessScalar(value: unknown): unknown {
-  return typeof value === 'object' ? null : value
-}
-
-/** A watch's `enabled` flag as saved: `1` or "true" stays what it is. */
-function watchEvidence(id: string, enabled: unknown): Evidence {
-  return {
-    path: `server.pluginConfig.${PLUGIN_ID}.configuration.providers.${id}.enabled`,
-    value: withheldUnlessScalar(enabled),
-    file: CONFIG_FILE
-  }
-}
+import {
+  CONFIG_FILE,
+  connectionOf,
+  couldWork,
+  enabledWatchesOf,
+  isPluginOff,
+  isServerSource,
+  PLUGIN_ID,
+  watchEvidence,
+  withheldUnlessScalar
+} from './healthcheck-watches.js'
 
 /**
  * Where settings.json's connection list stops being readable, and what is
@@ -202,11 +146,6 @@ function connectionIdsEvidence(
           }
         ]
   )
-}
-
-/** Only an explicit `false`: without the key a plugin may be on by default. */
-function isPluginOff(plugin: unknown): boolean {
-  return isObject(plugin) && plugin.enabled === false
 }
 
 /** `info`, or the rule's own severity when the watch stops others. */
@@ -282,26 +221,12 @@ export const danglingProviderReference: Rule = {
       watchEvidence(id, watchFlags.get(id))
 
     const providers = pipedProvidersOf(snapshot)
-    // Duplicate ids: prefer an enabled entry, so a disabled first one
-    // does not hide a live second one.
-    const connectionOf = (id: string) => {
-      const matches = (providers ?? [])
-        .map((entry, at) => ({ entry, at }))
-        .filter(({ entry }) => entry.id === id)
-      return matches.find(({ entry }) => isEnabled(entry)) ?? matches[0]
-    }
-    const couldWork = (id: string): boolean => {
-      const connection = connectionOf(id)
-      if (connection !== undefined) return isEnabled(connection.entry)
-      return (
-        isServerSource(id) ||
-        (Object.hasOwn(plugins, id) && !isPluginOff(plugins[id]))
-      )
-    }
     // Only for a dead id: the working watches it stops by being last. With
     // settings.json unreadable, a watch that cannot be checked is not counted.
     const stoppedBy = (id: string): string[] =>
-      id === watches.at(-1) ? watches.filter(couldWork) : []
+      id === watches.at(-1)
+        ? watches.filter((other) => couldWork(providers, plugins, other))
+        : []
 
     if (providers === null) {
       const settings = snapshot.server.settings
@@ -336,7 +261,7 @@ export const danglingProviderReference: Rule = {
 
     const findings: RuleFinding[] = []
     for (const id of watches) {
-      const connection = connectionOf(id)
+      const connection = connectionOf(providers, id)
       const stopped = stoppedBy(id)
 
       if (connection === undefined) {
