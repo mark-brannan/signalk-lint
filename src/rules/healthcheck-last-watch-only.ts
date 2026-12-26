@@ -22,6 +22,8 @@
  * With settings.json unreadable a connection watch cannot be told live from
  * dead. It is named all the same: no watch but the last is checked either way.
  *
+ * Retire this rule once a signalk-healthcheck release fixes the bug.
+ *
  * Provenance: convention, as for the sibling rule: verified in one plugin's
  * source, stated in no specification.
  */
@@ -67,7 +69,8 @@ export const healthcheckLastWatchOnly: Rule = {
       {
         title: `Healthcheck keeps checking only "${last}", not ${names}`,
         detail:
-          'signalk-healthcheck 1.1.1 has a bug: after start-up it keeps ' +
+          'signalk-healthcheck has a bug (verified at 1.1.1, the latest ' +
+          'release): after start-up it keeps ' +
           'checking only the last enabled watch in its config file, which ' +
           `here is "${last}". ${names} got one check at start-up and none ` +
           'since. If that data stops, no alarm is raised and nothing says ' +
@@ -83,10 +86,11 @@ export const healthcheckLastWatchOnly: Rule = {
             'config directory), change "var provider = ' +
             'providers[providerId]" to "let provider = ' +
             'providers[providerId]", and restart the server. An update or ' +
-            'reinstall of the plugin undoes the edit. This check cannot see ' +
-            'the edit, so set plugin/healthcheck-last-watch-only to off ' +
-            'once it is made. Without the edit only one watch can work: ' +
-            'turn the others off, so the config shows what is really checked.'
+            'reinstall of the plugin undoes the edit, and this check cannot ' +
+            'see the edit: set plugin/healthcheck-last-watch-only to off ' +
+            'once it is made, and back on after every update or reinstall. ' +
+            'Without the edit only one watch can work: turn the others ' +
+            'off, so the config shows what is really checked.'
         }
       }
     ]
