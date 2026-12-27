@@ -12,18 +12,21 @@
  * collector for why not get_throttled or vcgencmd). The kernel polls the
  * firmware every two seconds and clears the latch as it reads, so a set bit
  * means "under-voltage in the last few seconds of this capture", and a clear
- * one says nothing about earlier in this boot. The check can miss a supply
- * that only sags under load; it cannot accuse a good one.
+ * one says nothing about earlier in this boot. The kernel log covers that: the
+ * driver writes a line each time the supply dips, and the collector counts
+ * them. A log that could not be read, or has lost its early lines, can only
+ * make the check miss a sag; it cannot accuse a good supply.
  *
  * Off a Pi -- including a capture too old to have looked -- the rule is
  * silent: no reading is not evidence of a good supply, but there is also no
- * Pi supply to warn about. On a Pi whose kernel has no rpi_volt sensor, it
- * says at info that the check did not run.
+ * Pi supply to warn about. On a Pi whose kernel has no rpi_volt sensor and no
+ * logged dip, it says at info that the check did not run. An unreadable log
+ * beside a working sensor is not reported: most containers look like that.
  *
  * Provenance: documented. What the under-voltage bit means is the Raspberry
  * Pi firmware's own definition, and the kernel driver's.
  */
-import { Rule, RuleFinding, Snapshot } from '../types.js'
+import { Remediation, Rule, RuleFinding, Snapshot } from '../types.js'
 import { rpiHealthOf } from './host-facts.js'
 
 const REFERENCES = [
@@ -31,18 +34,54 @@ const REFERENCES = [
   'https://www.raspberrypi.com/documentation/computers/os.html#vcgencmd'
 ]
 
+const REMEDIATION: Remediation = {
+  kind: 'manual',
+  description:
+    'Feed the Pi from a supply rated for the model and everything ' +
+    'plugged into its USB ports, over a short, heavy cable. On a ' +
+    'boat, use a dedicated 12 V to 5 V converter rather than a ' +
+    'socket adapter or the NMEA 2000 bus. After a reboot and a ' +
+    'spell under load, journalctl -k should show no ' +
+    '"Undervoltage detected!" line.'
+}
+
+const CONSEQUENCE =
+  ' Under load it gets worse. A short-powered Pi can corrupt its SD card, ' +
+  'or reset or drop off the network with no OOM, no panic and a journal ' +
+  'that just stops, so the failure looks like anything but the power supply.'
+
 export const undervoltageLatched: Rule = {
   id: 'host/undervoltage-latched',
   description:
-    'The Raspberry Pi firmware reports under-voltage: the power supply sags below what the board needs',
+    'The Raspberry Pi reports under-voltage, now or earlier this boot: the power supply sags below what the board needs',
   defaultSeverity: 'warn',
   provenance: 'documented',
 
   evaluate(snapshot: Snapshot): RuleFinding[] {
     const rpi = rpiHealthOf(snapshot)
-    if (rpi === null || rpi.underVoltage === false) return []
+    if (rpi === null) return []
 
     const evidence = [{ path: 'host.rpiHealth', value: rpi }]
+    const events = rpi.underVoltageEvents ?? 0
+
+    if (rpi.underVoltage !== true && events > 0) {
+      return [
+        {
+          title: 'The Raspberry Pi has been short of power since it booted',
+          detail:
+            'The kernel log on this Raspberry Pi' +
+            (rpi.model === null ? '' : ` (${rpi.model})`) +
+            ` records under-voltage ${events === 1 ? 'once' : `${events} times`}` +
+            ' this boot: the supply dropped below about 4.63 V.' +
+            CONSEQUENCE,
+          evidence,
+          remediation: REMEDIATION,
+          references: REFERENCES
+        }
+      ]
+    }
+
+    if (rpi.underVoltage === false) return []
 
     if (rpi.underVoltage === null) {
       return [
@@ -77,22 +116,10 @@ export const undervoltageLatched: Rule = {
           'The firmware on this Raspberry Pi' +
           (rpi.model === null ? '' : ` (${rpi.model})`) +
           ' flagged under-voltage within the few seconds before this ' +
-          'capture: the supply dropped below about 4.63 V. Under load it ' +
-          'gets worse. A short-powered Pi can corrupt its SD card, or ' +
-          'reset or drop off the network with no OOM, no panic and a ' +
-          'journal that just stops, so the failure looks like anything but ' +
-          'the power supply.',
+          'capture: the supply dropped below about 4.63 V.' +
+          CONSEQUENCE,
         evidence,
-        remediation: {
-          kind: 'manual',
-          description:
-            'Feed the Pi from a supply rated for the model and everything ' +
-            'plugged into its USB ports, over a short, heavy cable. On a ' +
-            'boat, use a dedicated 12 V to 5 V converter rather than a ' +
-            'socket adapter or the NMEA 2000 bus. After a reboot and a ' +
-            'spell under load, journalctl -k should show no ' +
-            '"Undervoltage detected!" line.'
-        },
+        remediation: REMEDIATION,
         references: REFERENCES
       }
     ]

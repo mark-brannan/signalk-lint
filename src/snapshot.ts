@@ -48,8 +48,19 @@ function normalize(
     // than running them against facts the capture never held.
     // A pre-v4 one could not have read rpiHealth, and null there means "not a
     // Pi" -- silence, which is all a capture that never looked can support.
+    // A pre-v5 one never looked at the kernel log, which is what a null
+    // underVoltageEvents says.
     host: isObject(raw.host)
-      ? { ...raw.host, rpiHealth: raw.host.rpiHealth ?? null }
+      ? {
+          ...raw.host,
+          rpiHealth: isObject(raw.host.rpiHealth)
+            ? {
+                ...raw.host.rpiHealth,
+                underVoltageEvents:
+                  raw.host.rpiHealth.underVoltageEvents ?? null
+              }
+            : (raw.host.rpiHealth ?? null)
+        }
       : (raw.host ?? null),
     server: {
       ...server,

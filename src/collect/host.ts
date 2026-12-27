@@ -505,8 +505,35 @@ async function journald(root: string): Promise<JournaldFacts | null> {
 }
 
 /**
- * Raspberry Pi supply health, from sysfs alone -- no vcgencmd, which needs
- * the video group and is often absent in a container.
+ * How many times the kernel logged under-voltage this boot, or null when no
+ * kernel log can be read.
+ *
+ * The rpi_volt driver logs "Undervoltage detected!" at crit each time the
+ * supply dips; the older firmware driver spelled it "Under-voltage". The
+ * journal is asked first because it outlives the kernel's ring buffer, and it
+ * holds the current boot even when journald keeps nothing on disk.
+ *
+ * journalctl answers a user who may not see kernel messages with success and
+ * no output, so an empty answer is not "none logged". Every boot logs
+ * something: a log with no kernel line at all is one that could not be read.
+ * Filtering by priority keeps a chatty kernel log within exec's buffer.
+ */
+async function underVoltageEvents(exec: ExecFn): Promise<number | null> {
+  const count = (log: string): number =>
+    log.match(/under-?voltage detected!/gi)?.length ?? 0
+
+  const journal = ['-k', '-b', '-q', '-o', 'cat']
+  if ((await exec('journalctl', [...journal, '-n', '1']))?.trim()) {
+    const critical = await exec('journalctl', [...journal, '-p', 'crit'])
+    if (critical !== null) return count(critical)
+  }
+  const ring = await exec('dmesg', [])
+  return ring?.trim() ? count(ring) : null
+}
+
+/**
+ * Raspberry Pi supply health, from sysfs and the kernel log -- no vcgencmd,
+ * which needs the video group and is often absent in a container.
  *
  * The under-voltage bit comes from the hwmon device the Pi firmware driver
  * registers (name "rpi_volt"), not from the firmware device's get_throttled
@@ -525,7 +552,10 @@ async function journald(root: string): Promise<JournaldFacts | null> {
  * indistinguishable from a board that is not a Pi; reporting "could not
  * check" for that would put an info finding on every Linux host.
  */
-async function rpiHealth(root: string): Promise<RpiHealthFacts | null> {
+async function rpiHealth(
+  root: string,
+  exec: ExecFn
+): Promise<RpiHealthFacts | null> {
   const modelRaw = await readTrimmed(
     join(root, 'sys/firmware/devicetree/base/model')
   )
@@ -552,7 +582,12 @@ async function rpiHealth(root: string): Promise<RpiHealthFacts | null> {
   }
 
   if (hwmon === null && !model?.startsWith('Raspberry Pi')) return null
-  return { model, hwmon, underVoltage }
+  return {
+    model,
+    hwmon,
+    underVoltage,
+    underVoltageEvents: await underVoltageEvents(exec)
+  }
 }
 
 export async function collectHostFacts(
@@ -591,7 +626,7 @@ export async function collectHostFacts(
     time(exec),
     watchdog(root, exec),
     journald(root),
-    rpiHealth(root)
+    rpiHealth(root, exec)
   ])
 
   return {

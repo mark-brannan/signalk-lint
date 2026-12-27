@@ -328,7 +328,8 @@ describe('collectHostFacts()', () => {
     expect(facts!.rpiHealth).toEqual({
       model: 'Raspberry Pi 4 Model B Rev 1.4',
       hwmon: '/sys/class/hwmon/hwmon1',
-      underVoltage: true
+      underVoltage: true,
+      underVoltageEvents: null
     })
   })
 
@@ -342,7 +343,8 @@ describe('collectHostFacts()', () => {
     expect(facts!.rpiHealth).toEqual({
       model: null,
       hwmon: '/sys/class/hwmon/hwmon2',
-      underVoltage: false
+      underVoltage: false,
+      underVoltageEvents: null
     })
   })
 
@@ -355,7 +357,8 @@ describe('collectHostFacts()', () => {
     expect(facts!.rpiHealth).toEqual({
       model: 'Raspberry Pi 5 Model B Rev 1.0',
       hwmon: null,
-      underVoltage: null
+      underVoltage: null,
+      underVoltageEvents: null
     })
   })
 
@@ -369,8 +372,49 @@ describe('collectHostFacts()', () => {
     expect(facts!.rpiHealth).toEqual({
       model: 'Raspberry Pi 4 Model B Rev 1.4',
       hwmon: null,
-      underVoltage: null
+      underVoltage: null,
+      underVoltageEvents: null
     })
+  })
+
+  const DIP = 'hwmon hwmon1: Undervoltage detected!\n'
+  const OLD_DIP = '[   12.3] Under-voltage detected! (0x00050005)\n'
+  const BOOT = 'Booting Linux on physical CPU 0x0\n'
+
+  it.each<[string, Record<string, string | null>, number | null]>([
+    ['journal with dips', { probe: BOOT, crit: DIP + DIP, dmesg: BOOT }, 2],
+    ['journal with none', { probe: BOOT, crit: '', dmesg: null }, 0],
+    ['journal hidden, dmesg with a dip', { probe: '', dmesg: BOOT + DIP }, 1],
+    ['no journalctl, older wording', { dmesg: BOOT + OLD_DIP }, 1],
+    ['no journalctl, clean dmesg', { dmesg: BOOT }, 0],
+    ['priority query fails', { probe: BOOT, dmesg: BOOT + DIP }, 1],
+    ['journal hidden, dmesg refused', { probe: '' }, null],
+    ['journal hidden, dmesg empty', { probe: '', dmesg: '' }, null],
+    ['neither command works', {}, null]
+  ])('counts logged under-voltage: %s', async (_label, answers, expected) => {
+    const root = await fakeRoot({
+      'sys/class/hwmon/hwmon1/name': 'rpi_volt\n',
+      'sys/class/hwmon/hwmon1/in0_lcrit_alarm': '0\n'
+    })
+    const exec: ExecFn = (cmd, args) => {
+      if (cmd === 'dmesg') return Promise.resolve(answers.dmesg ?? null)
+      if (cmd !== 'journalctl') return Promise.resolve(null)
+      const key = args.includes('crit') ? 'crit' : 'probe'
+      return Promise.resolve(answers[key] ?? null)
+    }
+    const facts = await collectHostFacts(opts(root, exec))
+    expect(facts!.rpiHealth!.underVoltageEvents).toBe(expected)
+  })
+
+  it('does not read the kernel log off a Pi', async () => {
+    const commands: string[] = []
+    const exec: ExecFn = (cmd) => {
+      commands.push(cmd)
+      return Promise.resolve(null)
+    }
+    await collectHostFacts(opts(await fakeRoot({}), exec))
+    expect(commands).not.toContain('journalctl')
+    expect(commands).not.toContain('dmesg')
   })
 
   it.each([

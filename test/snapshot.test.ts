@@ -46,6 +46,12 @@ describe('parseSnapshot()', () => {
     expect(snapshot.host!.journald).not.toBeNull()
   })
 
+  it('fills underVoltageEvents as null on a v4 capture from a Pi', () => {
+    const snapshot = parseSnapshot(fixtureText('host-rpi-supply-ok'))
+    expect(snapshot.host!.rpiHealth!.underVoltage).toBe(false)
+    expect(snapshot.host!.rpiHealth!.underVoltageEvents).toBeNull()
+  })
+
   it('leaves a current capture untouched', () => {
     const snapshot = parseSnapshot(fixtureText('vulnerable-server'))
     expect(snapshot.server.version).toBe('2.18.0')

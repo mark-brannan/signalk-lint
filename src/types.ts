@@ -31,8 +31,11 @@
  * 3 -> 4: `host.rpiHealth` was added. A v3 capture arrives with it null,
  * which reads as "not a Raspberry Pi" -- the one answer that makes the rule
  * reading it stay silent rather than guess.
+ *
+ * 4 -> 5: `host.rpiHealth.underVoltageEvents` was added. A v4 capture arrives
+ * with it null, "the kernel log could not be read".
  */
-export const SNAPSHOT_SCHEMA_VERSION = 4
+export const SNAPSHOT_SCHEMA_VERSION = 5
 
 /** Finding format version. Consumers should check this before trusting fields. */
 export const FINDING_SCHEMA_VERSION = 1
@@ -136,7 +139,7 @@ export interface HostFacts {
   /** journald's effective size configuration. */
   journald: JournaldFacts | null
   /**
-   * Raspberry Pi supply health from the firmware's sysfs view. null when this
+   * Raspberry Pi supply health, from sysfs and the kernel log. null when this
    * is not a Raspberry Pi -- or could not be told to be one -- which is not
    * the same as a group that could not be read: off a Pi there is nothing to
    * report, so rules reading this stay silent rather than skip.
@@ -156,6 +159,12 @@ export interface RpiHealthFacts {
    * seconds", not since boot. null when no rpi_volt device could be read.
    */
   underVoltage: boolean | null
+  /**
+   * How many times the kernel logged "Undervoltage detected!" this boot, as
+   * far back as the log still reaches. 0 means a log was read and holds none;
+   * null means no kernel log could be read, as in most containers.
+   */
+  underVoltageEvents: number | null
 }
 
 export interface NetworkInterfaceFacts {
