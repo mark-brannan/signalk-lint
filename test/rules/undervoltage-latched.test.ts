@@ -66,16 +66,13 @@ describe('host/undervoltage-latched', () => {
   )
 
   it('warns from the log alone when there is no sensor to read', () => {
-    const snapshot = fixture('host-rpi-no-sensor')
-    snapshot.host!.rpiHealth!.underVoltageEvents = 1
-    const findings = rule.evaluate(snapshot)
+    const findings = rule.evaluate(fixture('host-rpi-no-sensor-logged'))
     expect(findings).toHaveLength(1)
     expect(findings[0]?.severity).toBeUndefined()
   })
 
   it('raises one finding when the sensor and the log both say so', () => {
-    const snapshot = fixture('host-rpi-undervoltage')
-    snapshot.host!.rpiHealth!.underVoltageEvents = 4
+    const snapshot = fixture('host-rpi-undervoltage-logged-now')
     expect(rule.evaluate(snapshot)).toHaveLength(1)
   })
 
