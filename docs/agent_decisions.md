@@ -60,3 +60,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261228t000315z
 - The kernel-log check extends host/undervoltage-latched; the rule id is unchanged Undo: split the log branch into its own rule ([#58](https://github.com/mark-brannan/signalk-lint/pull/58))
+
+### 20261228t000328z
+- Snapshot schema goes 4 to 5 for the additive underVoltageEvents field, as 3 to 4 was Undo: set SNAPSHOT_SCHEMA_VERSION back to 4 ([#58](https://github.com/mark-brannan/signalk-lint/pull/58))
