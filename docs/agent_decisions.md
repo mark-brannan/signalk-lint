@@ -57,3 +57,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261228t000259z
 - A single logged under-voltage dip this boot warns, with the count in the text Undo: raise the threshold in the rule ([#58](https://github.com/mark-brannan/signalk-lint/pull/58))
+
+### 20261228t000315z
+- The kernel-log check extends host/undervoltage-latched; the rule id is unchanged Undo: split the log branch into its own rule ([#58](https://github.com/mark-brannan/signalk-lint/pull/58))
