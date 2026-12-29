@@ -183,14 +183,16 @@ export function rpiHealthOf(snapshot: Snapshot): RpiHealthFacts | null {
     !isObject(rpi) ||
     !isStringOrNull(rpi.model ?? null) ||
     !isStringOrNull(rpi.hwmon ?? null) ||
-    !isBooleanOrNull(rpi.underVoltage ?? null)
+    !isBooleanOrNull(rpi.underVoltage ?? null) ||
+    !isNumberOrNull(rpi.underVoltageEvents ?? null)
   ) {
     return null
   }
   return {
     model: rpi.model ?? null,
     hwmon: rpi.hwmon ?? null,
-    underVoltage: rpi.underVoltage ?? null
+    underVoltage: rpi.underVoltage ?? null,
+    underVoltageEvents: rpi.underVoltageEvents ?? null
   }
 }
 

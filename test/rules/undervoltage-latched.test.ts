@@ -23,7 +23,8 @@ describe('host/undervoltage-latched', () => {
         value: {
           model: 'Raspberry Pi 4 Model B Rev 1.4',
           hwmon: '/sys/class/hwmon/hwmon1',
-          underVoltage: true
+          underVoltage: true,
+          underVoltageEvents: null
         }
       }
     ])
@@ -40,6 +41,41 @@ describe('host/undervoltage-latched', () => {
     expect(rule.evaluate(fixture('host-rpi-supply-ok'))).toEqual([])
   })
 
+  it('warns when the kernel logged under-voltage earlier this boot', () => {
+    const result = lint(fixture('host-rpi-undervoltage-logged'), {}, [rule])
+    expect(result.findings).toHaveLength(1)
+    expect(result.findings[0]?.severity).toBe('warn')
+    expect(result.findings[0]?.evidence).toEqual([
+      {
+        path: 'host.rpiHealth',
+        value: {
+          model: 'Raspberry Pi 5 Model B Rev 1.0',
+          hwmon: '/sys/class/hwmon/hwmon2',
+          underVoltage: false,
+          underVoltageEvents: 3
+        }
+      }
+    ])
+  })
+
+  it.each(['host-rpi-log-clean', 'host-rpi-log-unreadable'])(
+    'is silent on %s',
+    (name) => {
+      expect(rule.evaluate(fixture(name))).toEqual([])
+    }
+  )
+
+  it('warns from the log alone when there is no sensor to read', () => {
+    const findings = rule.evaluate(fixture('host-rpi-no-sensor-logged'))
+    expect(findings).toHaveLength(1)
+    expect(findings[0]?.severity).toBeUndefined()
+  })
+
+  it('raises one finding when the sensor and the log both say so', () => {
+    const snapshot = fixture('host-rpi-undervoltage-logged-now')
+    expect(rule.evaluate(snapshot)).toHaveLength(1)
+  })
+
   it('reports at info that it could not see on a Pi with no rpi_volt sensor', () => {
     const findings = rule.evaluate(fixture('host-rpi-no-sensor'))
     expect(findings).toHaveLength(1)
@@ -50,7 +86,8 @@ describe('host/undervoltage-latched', () => {
         value: {
           model: 'Raspberry Pi 4 Model B Rev 1.4',
           hwmon: null,
-          underVoltage: null
+          underVoltage: null,
+          underVoltageEvents: null
         }
       }
     ])
