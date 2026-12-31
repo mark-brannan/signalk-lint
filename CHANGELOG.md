@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3](https://github.com/mark-brannan/signalk-lint/compare/v0.3.2...v0.3.3) (2026-12-31)
+
+
+### Added
+
+* **rules:** report Pi under-voltage since boot ([#58](https://github.com/mark-brannan/signalk-lint/issues/58)) ([8e89269](https://github.com/mark-brannan/signalk-lint/commit/8e89269472327a24c8594d6a0876eab5deef3650))
+* **rules:** warn when healthcheck checks only its last watch ([#56](https://github.com/mark-brannan/signalk-lint/issues/56)) ([e3d08f7](https://github.com/mark-brannan/signalk-lint/commit/e3d08f752011322023c3159750d9d70ae32db4dd))
+
 ## [0.3.2](https://github.com/mark-brannan/signalk-lint/compare/v0.3.1...v0.3.2) (2026-12-26)
 
 
