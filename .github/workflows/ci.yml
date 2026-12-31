@@ -32,7 +32,18 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run build
-      - run: npm test
+      # One leg measures; the other just tests, so the suite never runs twice on a leg.
+      - if: matrix.node-version != 24
+        run: npm test
+      - if: matrix.node-version == 24
+        run: npm run coverage
+      # On main too: main's report at a PR's merge base is what the total's delta is measured against.
+      - if: matrix.node-version == 24
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage
+          path: coverage/cobertura-coverage.xml
+          retention-days: 90
 
       # Rules are only useful if they still fire. This runs the real CLI
       # against a fixture with known vulnerabilities and fails if it reports
@@ -83,6 +94,19 @@ jobs:
     permissions:
       pull-requests: read
     uses: mark-brannan/.github/.github/workflows/pr-title.yml@main
+
+  # Of the lines a pull request changes, the share the tests hit; the total's
+  # move against main's report at the merge base. A measurement, not a gate,
+  # so it stays out of ci-gate's needs.
+  coverage:
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    uses: mark-brannan/.github/.github/workflows/coverage.yml@main
+    with:
+      report: cobertura-coverage.xml
 
   # The single required status check, shared across repositories: the
   # `gate` job of mark-brannan/.github's reusable ci-gate workflow, which fails
