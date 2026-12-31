@@ -8,3 +8,4 @@ snapshot*.json
 # dist/ is generated: build output that ships (public/ is in package.json's
 # "files") but has no business being a second copy under version control.
 /public/icon.svg
+coverage/
